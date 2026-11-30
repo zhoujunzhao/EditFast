@@ -6,9 +6,6 @@ import { EditorState, Prec, type Extension } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import { undo as cmUndo, redo as cmRedo, indentWithTab } from '@codemirror/commands'
 import { search } from '@codemirror/search'
-import { markdown } from '@codemirror/lang-markdown'
-import { javascript } from '@codemirror/lang-javascript'
-import { json } from '@codemirror/lang-json'
 import { writeText, readText } from '@tauri-apps/plugin-clipboard-manager'
 import { Scissors, CopyIcon, ClipboardPaste } from '@lucide/vue'
 import {
@@ -27,12 +24,18 @@ import {
   cmReplaceAll,
   cmClearSearch
 } from '@/utils/cmSearchHelper'
+import {
+  detectLanguageByFileName,
+  getLanguageExtensionById,
+  type EditorLanguage
+} from '@/utils/languageHelper'
 
 export type { SearchOptions }
 
 const props = defineProps<{
   modelValue: string
   fileName: string
+  language?: EditorLanguage
 }>()
 
 const emit = defineEmits<{
@@ -46,19 +49,13 @@ let view: EditorView | null = null
 
 const LARGE_FILE_LEN = 5 * 1024 * 1024
 
-const getLanguageExtension = (name: string): Extension[] => {
-  const ext = name.split('.').pop()?.toLowerCase()
-  if (ext === 'js' || ext === 'ts') return [javascript({ typescript: ext === 'ts' })]
-  if (ext === 'json') return [json()]
-  return [markdown()]
-}
-
 const initEditor = () => {
   if (!editorContainer.value) return
   if (view) view.destroy()
 
   const docText = props.modelValue ?? ''
   const isLargeFile = docText.length > LARGE_FILE_LEN
+  const resolvedLang = props.language || detectLanguageByFileName(props.fileName)
 
   const extensions: Extension[] = [
     Prec.highest(
@@ -70,7 +67,7 @@ const initEditor = () => {
     keymap.of([indentWithTab]),
     basicSetup,
     search({ top: true }),
-    ...(isLargeFile ? [] : [...getLanguageExtension(props.fileName), EditorView.lineWrapping]),
+    ...(isLargeFile ? [] : [...getLanguageExtensionById(resolvedLang), EditorView.lineWrapping]),
     EditorView.theme({
       '&': { height: '100%', fontSize: '14px' },
       '.cm-scroller': {
@@ -105,6 +102,13 @@ const initEditor = () => {
 
 onMounted(() => initEditor())
 onBeforeUnmount(() => view?.destroy())
+
+watch(
+    () => props.language,
+    () => {
+      initEditor()
+    }
+)
 
 watch(
     () => props.modelValue,

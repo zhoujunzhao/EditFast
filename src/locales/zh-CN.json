@@ -6,7 +6,8 @@
       "open": "打开...",
       "save": "保存",
       "saveAs": "另存为...",
-      "saveAll": "保存所有文件"
+      "saveAll": "保存所有文件",
+      "exit": "退出"
     },
     "edit": {
       "self": "编辑",
@@ -32,9 +33,8 @@
       "matchCount": "第 {current} / {total} 项",
       "noMatch": "无匹配项"
     },
-    "code": {
-      "self": "编码"
-    },
+    "code": { "self": "编码" },
+    "syntax": { "self": "语言" },
     "tools": {
       "self": "工具",
       "formatJson": "JSON 格式化",
@@ -56,11 +56,9 @@
       "invalidBase64": "Base64 解码失败：输入格式不正确",
       "invalidUrl": "URL 解码失败：包含无效的编码序列"
     },
-    "lang": {
-      "self": "语言"
-    },
     "setting": {
       "self": "设置",
+      "lang": "语言",
       "winContextMenu": "添加到Windows右键菜单",
       "winContextMenuLabel": "使用EditFast打开",
       "winContextMenuAdded": "已成功添加到Windows右键菜单",
@@ -101,7 +99,8 @@
     "closeAll": "关闭全部标签",
     "pinTab": "固定标签",
     "unpinTab": "取消固定",
-    "copyFullPath": "复制完整路径"
+    "copyFullPath": "复制完整路径",
+    "copyFullPathSuccess": "完整路径已复制到剪切板"
   },
   "dialog": {
     "unsavedTitle": "未保存的更改",

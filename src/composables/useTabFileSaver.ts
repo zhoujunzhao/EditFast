@@ -12,6 +12,7 @@ import {
   type TabItem
 } from '@/utils/tabCache'
 import type { FileWatcherManager } from '@/utils/fileWatcher'
+import {detectLanguageByFileName} from "@/utils/languageHelper";
 
 export function useTabFileSaver(
   tabs: Ref<TabItem[]>,
@@ -58,7 +59,10 @@ export function useTabFileSaver(
 
     await removeTabTempFile(tab.id)
     await deps.syncSession()
-    if (isNewPath) bindFileWatcher(tab)
+    if (isNewPath) {
+      tab.language = detectLanguageByFileName(tab.title)
+      bindFileWatcher(tab)
+    }
     return true
   }
 
@@ -81,6 +85,7 @@ export function useTabFileSaver(
     const fp = await getFileFingerprint(chosen)
     currentTab.value.filePath = chosen
     currentTab.value.title = await basename(chosen)
+    currentTab.value.language = detectLanguageByFileName(currentTab.value.title)
     currentTab.value.isDirty = false
     currentTab.value.lastModified = fp?.mtime ?? null
     currentTab.value.fileSize = fp?.size ?? null

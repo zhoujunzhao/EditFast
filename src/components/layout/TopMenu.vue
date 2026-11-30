@@ -5,18 +5,25 @@ import { message } from '@tauri-apps/plugin-dialog'
 import {
   FileIcon, FolderIcon, InfoIcon, SaveIcon, SettingsIcon,
   RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, Search, Replace,
-  Braces, Minimize2, Binary, Link2
+  Braces, Minimize2, Binary, Link2, Languages, LogOut
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
-  MenubarRadioGroup, MenubarRadioItem, MenubarSeparator, MenubarShortcut, MenubarTrigger
+  MenubarRadioGroup, MenubarRadioItem, MenubarSeparator, MenubarShortcut,
+  MenubarSub, MenubarSubContent, MenubarSubTrigger, MenubarTrigger
 } from '@/components/ui/menubar'
 import { useI18n } from 'vue-i18n'
 import WindowControls from './WindowControls.vue'
+import {getCurrentWindow} from "@tauri-apps/api/window";
+import { LANGUAGE_OPTIONS, type EditorLanguage } from '@/utils/languageHelper'
+
+
+const appWindow = getCurrentWindow()
 
 defineProps<{
   currentEncoding: string
   hasActiveTab: boolean
+  currentLanguage: EditorLanguage
 }>()
 
 const emit = defineEmits<{
@@ -36,6 +43,7 @@ const emit = defineEmits<{
   (e: 'find'): void
   (e: 'replace'): void
   (e: 'open-about'): void
+  (e: 'change-language', lang: EditorLanguage): void
 }>()
 
 const { t, locale } = useI18n()
@@ -93,6 +101,10 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
           <MenubarItem :disabled="!hasActiveTab" @click="emit('save-as')">
             <SaveIcon /> {{ t('topMenu.file.saveAs') }} <MenubarShortcut>Ctrl+Shift+S</MenubarShortcut>
           </MenubarItem>
+          <MenubarSeparator />
+          <MenubarItem @click="appWindow.close()">
+            <LogOut /> {{ t('topMenu.file.exit') }}
+          </MenubarItem>
         </MenubarContent>
       </MenubarMenu>
 
@@ -147,6 +159,23 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
       </MenubarMenu>
 
       <MenubarMenu>
+        <MenubarTrigger>{{ t('topMenu.syntax.self') }}</MenubarTrigger>
+        <MenubarContent>
+          <MenubarRadioGroup :model-value="currentLanguage" @update:model-value="(val: any) => emit('change-language', val)">
+            <MenubarRadioItem
+                v-for="item in LANGUAGE_OPTIONS"
+                :key="item.value"
+                :disabled="!hasActiveTab"
+                :value="item.value"
+            >
+              {{ item.label }}
+            </MenubarRadioItem>
+          </MenubarRadioGroup>
+        </MenubarContent>
+      </MenubarMenu>
+
+
+      <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.tools.self') }}</MenubarTrigger>
         <MenubarContent>
           <MenubarItem :disabled="!hasActiveTab" @click="emit('format-json')">
@@ -166,16 +195,6 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
       </MenubarMenu>
 
       <MenubarMenu>
-        <MenubarTrigger>{{ t('topMenu.lang.self') }}</MenubarTrigger>
-        <MenubarContent>
-          <MenubarRadioGroup :model-value="locale" @update:model-value="(val: any) => switchLang(val)">
-            <MenubarRadioItem value="zh-CN">简体中文</MenubarRadioItem>
-            <MenubarRadioItem value="en-US">English</MenubarRadioItem>
-          </MenubarRadioGroup>
-        </MenubarContent>
-      </MenubarMenu>
-
-      <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.setting.self') }}</MenubarTrigger>
         <MenubarContent>
           <MenubarCheckboxItem
@@ -186,6 +205,21 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
             {{ t('topMenu.setting.winContextMenu') }}
           </MenubarCheckboxItem>
           <MenubarSeparator v-if="isWindows" />
+
+          <MenubarSub>
+            <MenubarSubTrigger class="gap-2">
+              <Languages class="h-4 w-4 text-muted-foreground" />
+              <span>{{ t('topMenu.setting.lang') }}</span>
+            </MenubarSubTrigger>
+            <MenubarSubContent>
+              <MenubarRadioGroup :model-value="locale" @update:model-value="(val: any) => switchLang(val)">
+                <MenubarRadioItem value="zh-CN">简体中文</MenubarRadioItem>
+                <MenubarRadioItem value="en-US">English</MenubarRadioItem>
+              </MenubarRadioGroup>
+            </MenubarSubContent>
+          </MenubarSub>
+          <MenubarSeparator />
+
           <MenubarItem>
             <SettingsIcon /> {{ t('topMenu.setting.self') }}
           </MenubarItem>

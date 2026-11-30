@@ -5,7 +5,9 @@ import {
   Save,
   SaveAll,
   Undo2,
-  Redo2
+  Redo2,
+  Search,
+  Replace
 } from '@lucide/vue'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Button } from '@/components/ui/button'
@@ -23,6 +25,8 @@ const emit = defineEmits<{
   (e: 'save-all'): void
   (e: 'undo'): void
   (e: 'redo'): void
+  (e: 'find'): void
+  (e: 'replace'): void
 }>()
 
 const { t } = useI18n()
@@ -99,6 +103,33 @@ const { t } = useI18n()
           @click="emit('redo')"
       >
         <Redo2 class="h-4 w-4" />
+      </Button>
+    </ButtonGroup>
+
+    <div class="h-4 w-px bg-border" />
+
+    <!-- 查找替换操作组 -->
+    <ButtonGroup>
+      <Button
+          variant="ghost"
+          size="icon"
+          class="h-7 w-7 rounded-none"
+          :disabled="!hasActiveTab"
+          :title="`${t('topMenu.search.find')} (Ctrl+F)`"
+          @click="emit('find')"
+      >
+        <Search class="h-4 w-4" />
+      </Button>
+
+      <Button
+          variant="ghost"
+          size="icon"
+          class="h-7 w-7 rounded-none"
+          :disabled="!hasActiveTab"
+          :title="`${t('topMenu.search.replace')} (Ctrl+H)`"
+          @click="emit('replace')"
+      >
+        <Replace class="h-4 w-4" />
       </Button>
     </ButtonGroup>
   </div>

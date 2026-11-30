@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { loadSessionFromTemp, removeTabTempFile, type TabItem } from '@/utils/tabCache'
 import { useTabSession } from './useTabSession'
 import { useTabFileOps } from './useTabFileOps'
+import type { EditorLanguage } from '@/utils/languageHelper'
 
 export function useEditorTabs() {
   const { t } = useI18n()
@@ -46,6 +47,7 @@ export function useEditorTabs() {
       filePath: null,
       isDirty: false,
       encoding: 'UTF-8',
+      language: 'plaintext',
       lastModified: null,
       fileSize: null
     })
@@ -168,6 +170,12 @@ export function useEditorTabs() {
     session.cacheTabImmediately(targetTab, wasClean)
   }
 
+  const setActiveLanguage = async (lang: EditorLanguage) => {
+    if (!currentTab.value) return
+    currentTab.value.language = lang
+    await session.syncSession()
+  }
+
   let unlistenSingleInstance: UnlistenFn | null = null
 
   onMounted(async () => {
@@ -219,6 +227,6 @@ export function useEditorTabs() {
     minifyActiveJson: fileOps.minifyActiveJson,
     addTab, moveTab, removeTab,
     closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab,
-    setActiveEncoding, togglePosition, handleContentChange
+    setActiveEncoding, togglePosition, handleContentChange, setActiveLanguage
   }
 }

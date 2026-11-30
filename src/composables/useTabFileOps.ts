@@ -12,6 +12,7 @@ import {
 import { FileWatcherManager } from '@/utils/fileWatcher'
 import { collectDroppedFiles } from '@/utils/fileBatchHelper'
 import { useTabFileSaver } from './useTabFileSaver'
+import { detectLanguageByFileName } from '@/utils/languageHelper'
 
 export function useTabFileOps(
   tabs: Ref<TabItem[]>,
@@ -97,6 +98,7 @@ export function useTabFileOps(
       content: '',
       isDirty: false,
       encoding: 'UTF-8',
+      language: detectLanguageByFileName(fileName),
       lastModified: currentFp?.mtime ?? null,
       fileSize: currentFp?.size ?? null,
       isLoading: !cachedMatch,
@@ -177,7 +179,14 @@ export function useTabFileOps(
     const selected = await open({
       multiple: true,
       filters: [
-        { name: t('dialog.filterText'), extensions: ['txt', 'md', 'json', 'js', 'ts', 'vue', 'html', 'css', 'rs', 'py', 'log', 'csv'] },
+        {
+          name: t('dialog.filterText'),
+          extensions: [
+            'txt', 'md', 'json', 'js', 'ts', 'vue', 'html', 'htm',
+            'css', 'xml', 'yaml', 'yml', 'properties', 'ini', 'conf',
+            'rs', 'py', 'log', 'csv'
+          ]
+        },
         { name: t('dialog.filterAll'), extensions: ['*'] }
       ]
     })

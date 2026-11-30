@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { ref, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Pin, PinOff, Copy } from '@lucide/vue'
+import { Pin, PinOff, Copy, Check } from '@lucide/vue'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import {
   ContextMenuContent,
@@ -24,6 +25,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const showCopyToast = ref(false)
+let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const copyTabFilePath = async () => {
   if (!props.tab.filePath) return
@@ -32,7 +35,18 @@ const copyTabFilePath = async () => {
   } catch {
     await navigator.clipboard.writeText(props.tab.filePath)
   }
+
+  showCopyToast.value = true
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    showCopyToast.value = false
+    toastTimer = null
+  }, 3000)
 }
+
+onUnmounted(() => {
+  if (toastTimer) clearTimeout(toastTimer)
+})
 </script>
 
 <template>
@@ -73,4 +87,14 @@ const copyTabFilePath = async () => {
       <span>{{ t('tabs.copyFullPath') }}</span>
     </ContextMenuItem>
   </ContextMenuContent>
+
+  <Teleport to="body">
+    <div
+        v-if="showCopyToast"
+        class="fixed top-12 left-1/2 z-50 -translate-x-1/2 flex items-center gap-2 border border-border bg-background px-4 py-2 text-xs text-foreground shadow-lg select-none pointer-events-none"
+    >
+      <Check class="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+      <span>{{ t('tabs.copyFullPathSuccess') }}</span>
+    </div>
+  </Teleport>
 </template>

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TabItem } from '@/utils/tabCache'
+import { getLanguageLabel } from '@/utils/languageHelper'
 
 const props = defineProps<{
   activeTabInfo: TabItem | null
@@ -36,9 +37,10 @@ const charCount = computed(() => {
     <span v-else>{{ t('status.ready') }}</span>
   </div>
 
-  <!-- 右侧：编码格式与字符数统计 -->
+  <!-- 右侧：语言格式、编码格式与字符数统计 -->
   <div v-if="activeTabInfo" class="flex items-center gap-3 shrink-0 pl-2">
-    <span>{{ activeTabInfo.encoding }}</span>
+    <span>{{ getLanguageLabel(activeTabInfo.language) }}</span>
+    <span class="border-l pl-3 border-border">{{ activeTabInfo.encoding }}</span>
     <span class="border-l pl-3 border-border">{{ t('status.chars') }}: {{ charCount }}</span>
   </div>
 </template>

@@ -118,6 +118,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
           @replace="openFindDialog(true)"
           @open-about="aboutOpen = true"
           @open-codec="openCodecDialog"
+          :current-language="activeTabInfo?.language || 'plaintext'"
+          @change-language="(lang) => middleEditRef?.setActiveLanguage(lang)"
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"
@@ -128,7 +130,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
           @save-all="middleEditRef?.saveAllFiles()"
           @undo="middleEditRef?.undoActive()"
           @redo="middleEditRef?.redoActive()"
+          @find="openFindDialog(false)"
+          @replace="openFindDialog(true)"
       />
+
     </header>
 
     <main class="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -136,7 +141,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
     </main>
 
     <footer class="shrink-0 flex h-6 items-center justify-between border-t bg-muted/30 px-3 text-[11px] text-muted-foreground">
-      <status-bar :active-tab-info="activeTabInfo" />
+      <status-bar :active-tab-info="activeTabInfo"  />
     </footer>
 
     <div

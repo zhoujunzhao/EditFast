@@ -10,6 +10,7 @@ import {
 import { invoke } from '@tauri-apps/api/core'
 import { normalizeEncodingLabel } from './encodingHelper'
 import { readFileSmart, readFileWithEncoding, writeFileWithEncoding } from './streamReader'
+import {detectLanguageByFileName, type EditorLanguage} from "@/utils/languageHelper";
 
 export { normalizeEncodingLabel, readFileSmart, readFileWithEncoding, writeFileWithEncoding }
 
@@ -20,6 +21,7 @@ export interface TabItem {
   content: string
   isDirty: boolean
   encoding: string
+  language?: EditorLanguage
   pinned?: boolean
   lastModified?: number | null
   fileSize?: number | null
@@ -179,6 +181,7 @@ export async function loadSessionFromTemp(): Promise<{
         lastModified,
         fileSize,
         encoding: savedEncoding,
+        language: meta.language || detectLanguageByFileName(meta.title),
         content,
         isLoading: false,
         loadProgress: 100

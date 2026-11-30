@@ -18,7 +18,7 @@ const {
   syncSession, addTab, openFile, saveActiveFile, saveActiveFileAs,
   saveAllFiles, setActiveEncoding, removeTab, closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab,
   togglePosition, handleContentChange, flushAllCaches, handleDroppedPaths, moveTab,
-  formatActiveJson, minifyActiveJson, setWindowState
+  formatActiveJson, minifyActiveJson, setWindowState, setActiveLanguage
 } = useEditorTabs()
 
 const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = useTabDragSort(moveTab)
@@ -59,7 +59,7 @@ defineExpose({
   getActiveSelectedText, syncSearchQuery, execFindNext, execFindPrev,
   execReplaceOne, execReplaceAll, clearSearch,
   setActiveEncoding, flushAllCaches, handleDroppedPaths, formatActiveJson, minifyActiveJson,
-  setWindowState
+  setWindowState, setActiveLanguage
 })
 
 watch(activeTab, async (newId) => {
@@ -173,6 +173,7 @@ watch(activeTab, async (newId) => {
                 :ref="(el) => setEditorRef(tab.id, el)"
                 :model-value="tab.content"
                 :file-name="tab.title"
+                :language="tab.language"
                 class="flex-1 h-full min-h-0 w-full"
                 @update:model-value="(val) => handleContentChange(tab.id, val)"
             />
