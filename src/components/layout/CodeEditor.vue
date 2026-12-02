@@ -2,10 +2,11 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EditorView, basicSetup } from 'codemirror'
-import { EditorState, Prec, type Extension } from '@codemirror/state'
+import { EditorState, Compartment, Prec, type Extension } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import { undo as cmUndo, redo as cmRedo, indentWithTab } from '@codemirror/commands'
 import { search } from '@codemirror/search'
+import { oneDark } from '@codemirror/theme-one-dark'
 import { writeText, readText } from '@tauri-apps/plugin-clipboard-manager'
 import { Scissors, CopyIcon, ClipboardPaste } from '@lucide/vue'
 import {
@@ -29,6 +30,7 @@ import {
   getLanguageExtensionById,
   type EditorLanguage
 } from '@/utils/languageHelper'
+import { useAppSettings } from '@/composables/useAppSettings'
 
 export type { SearchOptions }
 
@@ -43,11 +45,40 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { appSettings } = useAppSettings()
 const editorContainer = ref<HTMLElement | null>(null)
 const hasSelection = ref(false)
 let view: EditorView | null = null
 
+const themeCompartment = new Compartment()
+const fontCompartment = new Compartment()
+const wrapCompartment = new Compartment()
+
 const LARGE_FILE_LEN = 5 * 1024 * 1024
+
+const buildFontTheme = (fontSize: number) =>
+    EditorView.theme({
+      '&': { height: '100%', fontSize: `${fontSize}px` },
+      '.cm-scroller': {
+        overflow: 'auto',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+      },
+      '.cm-gutters': {
+        backgroundColor: 'var(--background)',
+        color: 'var(--muted-foreground)',
+        borderRight: '1px solid var(--border)',
+        zIndex: '1'
+      },
+      '.cm-activeLineGutter': {
+        backgroundColor: 'var(--muted)'
+      }
+    })
+
+const buildThemeExtension = (theme: 'light' | 'dark'): Extension =>
+    theme === 'dark' ? oneDark : []
+
+const buildWrapExtension = (wordWrap: boolean, isLargeFile: boolean): Extension =>
+    !isLargeFile && wordWrap ? EditorView.lineWrapping : []
 
 const initEditor = () => {
   if (!editorContainer.value) return
@@ -67,23 +98,10 @@ const initEditor = () => {
     keymap.of([indentWithTab]),
     basicSetup,
     search({ top: true }),
-    ...(isLargeFile ? [] : [...getLanguageExtensionById(resolvedLang), EditorView.lineWrapping]),
-    EditorView.theme({
-      '&': { height: '100%', fontSize: '14px' },
-      '.cm-scroller': {
-        overflow: 'auto',
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
-      },
-      '.cm-gutters': {
-        backgroundColor: 'var(--background)',
-        color: 'var(--muted-foreground)',
-        borderRight: '1px solid var(--border)',
-        zIndex: '1'
-      },
-      '.cm-activeLineGutter': {
-        backgroundColor: 'var(--muted)'
-      }
-    }),
+    ...(isLargeFile ? [] : getLanguageExtensionById(resolvedLang)),
+    wrapCompartment.of(buildWrapExtension(appSettings.wordWrap, isLargeFile)),
+    themeCompartment.of(buildThemeExtension(appSettings.theme)),
+    fontCompartment.of(buildFontTheme(appSettings.fontSize)),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
         emit('update:modelValue', update.state.doc.toString())
@@ -103,10 +121,34 @@ const initEditor = () => {
 onMounted(() => initEditor())
 onBeforeUnmount(() => view?.destroy())
 
+watch(() => props.language, () => initEditor())
+
 watch(
-    () => props.language,
-    () => {
-      initEditor()
+    () => appSettings.theme,
+    (newTheme) => {
+      view?.dispatch({
+        effects: themeCompartment.reconfigure(buildThemeExtension(newTheme))
+      })
+    }
+)
+
+watch(
+    () => appSettings.fontSize,
+    (newSize) => {
+      view?.dispatch({
+        effects: fontCompartment.reconfigure(buildFontTheme(newSize))
+      })
+    }
+)
+
+watch(
+    () => appSettings.wordWrap,
+    (newWrap) => {
+      if (!view) return
+      const isLargeFile = view.state.doc.length > LARGE_FILE_LEN
+      view.dispatch({
+        effects: wrapCompartment.reconfigure(buildWrapExtension(newWrap, isLargeFile))
+      })
     }
 )
 
@@ -131,6 +173,7 @@ watch(
     { flush: 'post' }
 )
 
+const focus = () => view?.focus()
 const refreshLayout = () => view?.requestMeasure()
 const undo = () => { if (view) { cmUndo(view); view.focus() } }
 const redo = () => { if (view) { cmRedo(view); view.focus() } }
@@ -178,7 +221,7 @@ const paste = async () => {
 }
 
 defineExpose({
-  undo, redo, cut, copy, paste,
+  focus, undo, redo, cut, copy, paste,
   getSelectedText,
   refreshLayout,
   syncSearchQuery: (opts: SearchOptions) => syncCmSearchQuery(view, opts),

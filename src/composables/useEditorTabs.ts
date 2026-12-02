@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { loadSessionFromTemp, removeTabTempFile, type TabItem } from '@/utils/tabCache'
 import { useTabSession } from './useTabSession'
 import { useTabFileOps } from './useTabFileOps'
+import { useAppSettings } from './useAppSettings'
 import type { EditorLanguage } from '@/utils/languageHelper'
 
 export function useEditorTabs() {
@@ -17,6 +18,7 @@ export function useEditorTabs() {
   const currentTab = computed(() => tabs.value.find(item => item.id === activeTab.value) || null)
   const hasDirtyTabs = computed(() => tabs.value.some(item => item.isDirty))
 
+  const { hydrateSettings } = useAppSettings()
   const session = useTabSession(tabs, activeTab, tabPosition)
   const fileOps = useTabFileOps(tabs, activeTab, currentTab, session)
 
@@ -181,6 +183,9 @@ export function useEditorTabs() {
   onMounted(async () => {
     const cached = await loadSessionFromTemp()
     if (cached) {
+      if (cached.appSettings) {
+        hydrateSettings(cached.appSettings)
+      }
       tabs.value = cached.tabs
       activeTab.value = cached.activeTab
       tabPosition.value = cached.tabPosition

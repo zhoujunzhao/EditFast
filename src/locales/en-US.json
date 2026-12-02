@@ -58,6 +58,13 @@
     },
     "setting": {
       "self": "Settings",
+      "dialogTitle": "Editor Settings",
+      "theme": "Theme",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "fontSize": "Font Size",
+      "wordWrap": "Word Wrap",
+      "reset": "Reset Defaults",
       "lang": "Language",
       "winContextMenu": "Add to Windows Context Menu",
       "winContextMenuLabel": "Open with EditFast",

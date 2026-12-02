@@ -44,6 +44,7 @@ const emit = defineEmits<{
   (e: 'replace'): void
   (e: 'open-about'): void
   (e: 'change-language', lang: EditorLanguage): void
+  (e: 'open-settings'): void
 }>()
 
 const { t, locale } = useI18n()
@@ -220,7 +221,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
           </MenubarSub>
           <MenubarSeparator />
 
-          <MenubarItem>
+          <MenubarItem @click="emit('open-settings')">
             <SettingsIcon /> {{ t('topMenu.setting.self') }}
           </MenubarItem>
         </MenubarContent>

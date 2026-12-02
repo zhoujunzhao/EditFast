@@ -59,15 +59,23 @@ defineExpose({
   getActiveSelectedText, syncSearchQuery, execFindNext, execFindPrev,
   execReplaceOne, execReplaceAll, clearSearch,
   setActiveEncoding, flushAllCaches, handleDroppedPaths, formatActiveJson, minifyActiveJson,
-  setWindowState, setActiveLanguage
+  setWindowState, setActiveLanguage, syncSession
 })
 
-watch(activeTab, async (newId) => {
-  if (newId) {
-    await nextTick()
-    editorRefs.get(newId)?.refreshLayout()
-  }
-})
+const focusActiveEditor = async () => {
+  const targetId = activeTab.value
+  if (!targetId) return
+  await nextTick()
+  requestAnimationFrame(() => {
+    const editor = editorRefs.get(targetId)
+    editor?.refreshLayout()
+    editor?.focus()
+  })
+}
+
+watch(activeTab, () => {
+  void focusActiveEditor()
+}, { immediate: true })
 </script>
 
 <template>
@@ -98,6 +106,7 @@ watch(activeTab, async (newId) => {
                   :data-tab-index="index"
                   :title="tab.title"
                   @pointerdown="handleTabPointerDown(index, $event)"
+                  @click="focusActiveEditor"
                   :class="[
                   isDraggingTab && draggingIndex === index ? 'opacity-40 cursor-grabbing' : '',
                   isDraggingTab && dragOverIndex === index && draggingIndex !== index ? 'border-l-2 border-l-primary bg-accent/60' : ''

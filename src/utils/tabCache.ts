@@ -10,7 +10,7 @@ import {
 import { invoke } from '@tauri-apps/api/core'
 import { normalizeEncodingLabel } from './encodingHelper'
 import { readFileSmart, readFileWithEncoding, writeFileWithEncoding } from './streamReader'
-import {detectLanguageByFileName, type EditorLanguage} from "@/utils/languageHelper";
+import { detectLanguageByFileName, type EditorLanguage } from '@/utils/languageHelper'
 
 export { normalizeEncodingLabel, readFileSmart, readFileWithEncoding, writeFileWithEncoding }
 
@@ -35,10 +35,17 @@ export interface WindowState {
   maximized?: boolean
 }
 
+export interface AppSettings {
+  theme: 'light' | 'dark'
+  fontSize: number
+  wordWrap: boolean
+}
+
 export interface SessionData {
   activeTab: string
   tabPosition: 'top' | 'bottom'
   windowState?: WindowState
+  appSettings?: AppSettings
   tabs: Omit<TabItem, 'content' | 'isLoading' | 'loadProgress'>[]
 }
 
@@ -126,6 +133,7 @@ export async function loadSessionFromTemp(): Promise<{
   activeTab: string
   tabPosition: 'top' | 'bottom'
   windowState?: WindowState
+  appSettings?: AppSettings
 } | null> {
   try {
     const configDir = await getConfigDir()
@@ -193,7 +201,8 @@ export async function loadSessionFromTemp(): Promise<{
       tabs,
       activeTab: session.activeTab || (firstRestored ? firstRestored.id : ''),
       tabPosition: session.tabPosition || 'top',
-      windowState: session.windowState
+      windowState: session.windowState,
+      appSettings: session.appSettings
     }
   } catch (e) {
     console.error('读取临时缓存失败:', e)

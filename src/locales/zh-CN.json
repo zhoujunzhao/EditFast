@@ -58,6 +58,13 @@
     },
     "setting": {
       "self": "设置",
+      "dialogTitle": "编辑器设置",
+      "theme": "外观主题",
+      "themeLight": "浅色",
+      "themeDark": "深色",
+      "fontSize": "字体大小",
+      "wordWrap": "自动折行",
+      "reset": "恢复默认",
       "lang": "语言",
       "winContextMenu": "添加到Windows右键菜单",
       "winContextMenuLabel": "使用EditFast打开",

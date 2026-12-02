@@ -1,4 +1,4 @@
-import {ref, Ref} from 'vue'
+import { ref, type Ref } from 'vue'
 import { exists, readTextFile } from '@tauri-apps/plugin-fs'
 import { join } from '@tauri-apps/api/path'
 import {
@@ -8,20 +8,19 @@ import {
   readFileSmart,
   type SessionData,
   type TabItem,
+  type WindowState,
   writeSessionFile,
   writeTabTempImmediate
 } from '@/utils/tabCache'
-
-import type { WindowState } from '@/utils/tabCache'
-
+import { useAppSettings } from './useAppSettings'
 
 export function useTabSession(
   tabs: Ref<TabItem[]>,
   activeTab: Ref<string>,
   tabPosition: Ref<'top' | 'bottom'>
 ) {
-
   const windowState = ref<WindowState | undefined>(undefined)
+  const { appSettings } = useAppSettings()
 
   const setWindowState = async (state: WindowState) => {
     windowState.value = state
@@ -34,14 +33,14 @@ export function useTabSession(
         activeTab: activeTab.value,
         tabPosition: tabPosition.value,
         tabs: tabs.value.map(({ content, isLoading, loadProgress, ...meta }) => meta),
-        windowState: windowState.value
+        windowState: windowState.value,
+        appSettings: { ...appSettings }
       })
     } catch (e) {
       console.error('同步配置文件失败:', e)
     }
   }
 
-  // 仅当文件存在未保存修改或为新建草稿时才写入 .tmp 缓存
   const cacheTabImmediately = async (tab: TabItem, needSyncMeta = false) => {
     if (!tab.isDirty && tab.filePath) {
       await removeTabTempFile(tab.id)
@@ -63,7 +62,6 @@ export function useTabSession(
     await syncSession()
   }
 
-  // 校验指定本地路径在 config.json 中是否存在有效的未保存缓存
   const resolveCachedContentIfValid = async (
     filePath: string,
     currentFp: { mtime: number | null; size: number } | null

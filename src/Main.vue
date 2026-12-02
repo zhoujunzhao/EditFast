@@ -8,6 +8,7 @@ import MiddleEdit from '@/components/layout/MiddleEdit.vue'
 import StatusBar from '@/components/layout/StatusBar.vue'
 import AboutDialog from '@/components/layout/AboutDialog.vue'
 import FindReplaceDialog from '@/components/layout/FindReplaceDialog.vue'
+import SettingsDialog from '@/components/layout/SettingsDialog.vue'
 import type { SearchOptions } from '@/components/layout/CodeEditor.vue'
 import CodecDialog from '@/components/layout/CodecDialog.vue'
 import { useWindowLifecycle } from '@/composables/useWindowLifecycle'
@@ -15,6 +16,7 @@ import { useWindowLifecycle } from '@/composables/useWindowLifecycle'
 const codecOpen = ref(false)
 const codecMode = ref<'base64' | 'url'>('base64')
 const codecInitialText = ref('')
+const settingsOpen = ref(false)
 
 const { t } = useI18n()
 const middleEditRef = ref<InstanceType<typeof MiddleEdit> | null>(null)
@@ -120,6 +122,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
           @open-codec="openCodecDialog"
           :current-language="activeTabInfo?.language || 'plaintext'"
           @change-language="(lang) => middleEditRef?.setActiveLanguage(lang)"
+          @open-settings="settingsOpen = true"
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"
@@ -169,5 +172,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
 
     <codec-dialog v-model:open="codecOpen" v-model:mode="codecMode" :initial-text="codecInitialText" />
     <about-dialog v-model:open="aboutOpen" />
+    <settings-dialog v-model:open="settingsOpen" @change="middleEditRef?.syncSession()" />
   </div>
 </template>

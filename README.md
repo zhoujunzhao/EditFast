@@ -8,23 +8,34 @@
 坚持绿色，一个可执行文件走天下。  
 
 ## 开发
-#### 初始化
-bun install   
+### 初始化
+`bun install`   
 
-#### 开发测试运行
-bun run tauri dev 启动开发测试运行
+### 开发测试运行
+`bun run tauri dev` 
 
-bun dev  仅仅开发调试前端  
+`bun dev`  仅仅开发调试前端  
 
 
-#### 为所有平台打包
-bun run tauri build
+### 为所有平台打包
+`bun run tauri build`
 
-#### 只为 Windows 打包
-##### 如果不需要任何安装包，只想得到一个可直接运行的绿色 .exe 文件，使用 --no-bundle 跳过所有打包步骤。
-bun run tauri build --target x86_64-pc-windows-msvc --no-bundle
-或  
-bun run build-windows
+### 只为 Windows 打包，且不生成安装包
+`bun run tauri build --target x86_64-pc-windows-msvc --no-bundle`  
+ 或  
+`bun run build-win`
+
+### 修改版本号 `bun run version *.*.*`
+    *.*.* 支持以下格式：
+    0.1.5 直接指定精确版本号为 0.1.5
+    0.1.* 保持前两阶，当前第三阶 +1（如 0.1.3 -> 0.1.4）
+    0.*.0 或 0.*.* 保持第一阶，当前第二阶 +1 且第三阶置 0（如 0.1.3 -> 0.2.0）
+
+### 修改版本号并且进行 Windows 打包
+`bun run build-ver-win --version *.*.*`  
+`*.*.*` 样式参考修改版本号
+
+
 
 ## bun使用  
 • bun install：安装 package.json 中的所有依赖。  
@@ -42,7 +53,4 @@ bun run build-windows
 
 ## 其他
 1、在 src-tauri 文件夹中运行 cargo update 将获取所有依赖项的最新可用语义兼容版本。  
-
-2、添加新前端组件 bunx shadcn-vue@latest add button  安装多个时，控件中间用空格隔开。
-
-3、修改版本号 bun run version 0.1.2
+2、添加新前端组件 bunx shadcn-vue@latest add button  安装多个时，控件中间用空格隔开。  
