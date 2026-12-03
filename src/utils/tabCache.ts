@@ -37,6 +37,7 @@ export interface WindowState {
 
 export interface AppSettings {
   theme: 'light' | 'dark'
+  fontFamily: string
   fontSize: number
   wordWrap: boolean
 }

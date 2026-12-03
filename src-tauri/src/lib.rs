@@ -71,6 +71,17 @@ fn get_app_authors() -> String {
     env!("CARGO_PKG_AUTHORS").replace(':', ", ")
 }
 
+#[tauri::command]
+fn get_system_fonts() -> Vec<String> {
+    let source = font_kit::source::SystemSource::new();
+    let Ok(mut families) = source.all_families() else {
+        return Vec::new();
+    };
+    families.retain(|name| !name.starts_with('@') && !name.trim().is_empty());
+    families.sort_by_key(|a| a.to_lowercase());
+    families.dedup();
+    families
+}
 
 #[tauri::command]
 fn take_launch_files(state: State<LaunchFilesState>) -> Vec<String> {
@@ -220,12 +231,14 @@ pub fn run() {
 
             Ok(())
         })
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .invoke_handler(tauri::generate_handler![
             get_exe_dir,
             get_app_authors,
+            get_system_fonts,
             take_launch_files,
             check_windows_context_menu,
             toggle_windows_context_menu,

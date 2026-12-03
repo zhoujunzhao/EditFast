@@ -17,6 +17,7 @@
     "core:window:allow-start-dragging",
     "core:path:default",
     "opener:default",
+    "opener:allow-open-url",
     "dialog:default",
     "os:default",
     "fs:default",

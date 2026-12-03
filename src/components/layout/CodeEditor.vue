@@ -56,12 +56,12 @@ const wrapCompartment = new Compartment()
 
 const LARGE_FILE_LEN = 5 * 1024 * 1024
 
-const buildFontTheme = (fontSize: number) =>
+const buildFontTheme = (fontFamily: string, fontSize: number): Extension =>
     EditorView.theme({
       '&': { height: '100%', fontSize: `${fontSize}px` },
       '.cm-scroller': {
         overflow: 'auto',
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+        fontFamily
       },
       '.cm-gutters': {
         backgroundColor: 'var(--background)',
@@ -101,7 +101,7 @@ const initEditor = () => {
     ...(isLargeFile ? [] : getLanguageExtensionById(resolvedLang)),
     wrapCompartment.of(buildWrapExtension(appSettings.wordWrap, isLargeFile)),
     themeCompartment.of(buildThemeExtension(appSettings.theme)),
-    fontCompartment.of(buildFontTheme(appSettings.fontSize)),
+    fontCompartment.of(buildFontTheme(appSettings.fontFamily, appSettings.fontSize)),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
         emit('update:modelValue', update.state.doc.toString())
@@ -133,10 +133,10 @@ watch(
 )
 
 watch(
-    () => appSettings.fontSize,
-    (newSize) => {
+    () => [appSettings.fontFamily, appSettings.fontSize] as const,
+    ([newFamily, newSize]) => {
       view?.dispatch({
-        effects: fontCompartment.reconfigure(buildFontTheme(newSize))
+        effects: fontCompartment.reconfigure(buildFontTheme(newFamily, newSize))
       })
     }
 )

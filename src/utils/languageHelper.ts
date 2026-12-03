@@ -45,27 +45,38 @@ export function detectLanguageByFileName(fileName: string): EditorLanguage {
 }
 
 export function getLanguageExtensionById(lang: EditorLanguage): Extension[] {
+  let ext: Extension | undefined
   switch (lang) {
     case 'html':
-      return [html()]
+      ext = html()
+      break
     case 'javascript':
-      return [javascript({ typescript: false })]
+      ext = javascript({ typescript: false })
+      break
     case 'typescript':
-      return [javascript({ typescript: true })]
+      ext = javascript({ typescript: true })
+      break
     case 'json':
-      return [json()]
+      ext = json()
+      break
     case 'xml':
-      return [xml()]
+      ext = xml()
+      break
     case 'yaml':
-      return [yaml()]
+      ext = yaml()
+      break
     case 'markdown':
-      return [markdown()]
+      ext = markdown()
+      break
     case 'properties':
-      return [StreamLanguage.define(properties)]
+      ext = properties ? StreamLanguage.define(properties) : undefined
+      break
     default:
-      return []
+      ext = undefined
   }
+  return ext ? [ext] : []
 }
+
 
 export function getLanguageLabel(lang?: string): string {
   const found = LANGUAGE_OPTIONS.find(item => item.value === lang)

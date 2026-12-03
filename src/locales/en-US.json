@@ -63,6 +63,8 @@
       "themeLight": "Light",
       "themeDark": "Dark",
       "fontSize": "Font Size",
+      "fontFamily": "Font Family",
+      "fontDefault": "System Monospace",
       "wordWrap": "Word Wrap",
       "reset": "Reset Defaults",
       "lang": "Language",

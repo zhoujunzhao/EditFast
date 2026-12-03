@@ -6,18 +6,16 @@ import {
   ArrowUp,
   Replace,
   ReplaceAll,
-  X,
   ChevronRight,
   ChevronDown,
   CaseSensitive,
   WholeWord,
-  Regex,
-  GripHorizontal
+  Regex
 } from '@lucide/vue'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import type { SearchOptions } from './CodeEditor.vue'
-import { useFloatingDrag } from '@/composables/useFloatingDrag'
+import DraggableDialog from './DraggableDialog.vue'
 
 const open = defineModel<boolean>('open', { default: false })
 const showReplace = defineModel<boolean>('showReplace', { default: false })
@@ -40,10 +38,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const searchInputRef = ref<any>(null)
-const dialogRef = ref<HTMLElement | null>(null)
-const handleRef = ref<HTMLElement | null>(null)
-
-const { x, y, ensureInViewport } = useFloatingDrag(dialogRef, handleRef)
 
 const form = reactive<SearchOptions>({
   search: '',
@@ -54,7 +48,6 @@ const form = reactive<SearchOptions>({
 })
 
 const activateDialog = async () => {
-  ensureInViewport()
   if (props.initialText) {
     form.search = props.initialText
   }
@@ -82,10 +75,7 @@ watch(() => props.activeTabId, async (newTabId) => {
 })
 
 const handleKeydown = (e: KeyboardEvent) => {
-  if (e.key === 'Escape') {
-    e.preventDefault()
-    open.value = false
-  } else if (e.key === 'Enter') {
+  if (e.key === 'Enter') {
     e.preventDefault()
     if (e.shiftKey) emit('find-prev', { ...form })
     else emit('find-next', { ...form })
@@ -94,31 +84,14 @@ const handleKeydown = (e: KeyboardEvent) => {
 </script>
 
 <template>
-  <div
-      v-if="open"
-      ref="dialogRef"
-      :style="{ left: `${x}px`, top: `${y}px` }"
-      @keydown="handleKeydown"
-      class="fixed z-50 w-95 border border-border bg-background shadow-lg select-none"
+  <DraggableDialog
+      v-model:open="open"
+      :title="showReplace ? t('topMenu.search.replace') : t('topMenu.search.find')"
+      :width="380"
+      placement="top-right"
+      content-class="p-2.5"
   >
-    <div
-        ref="handleRef"
-        class="flex h-6 w-full cursor-move items-center justify-between border-b border-border/60 bg-muted/60 px-2 text-[11px] text-muted-foreground"
-    >
-      <div class="flex items-center gap-1.5">
-        <GripHorizontal class="h-3.5 w-3.5" />
-        <span>{{ showReplace ? t('topMenu.search.replace') : t('topMenu.search.find') }}</span>
-      </div>
-      <button
-          type="button"
-          class="p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-          @click="open = false"
-      >
-        <X class="h-3.5 w-3.5" />
-      </button>
-    </div>
-
-    <div class="flex items-start gap-1.5 p-2.5">
+    <div class="flex items-start gap-1.5" @keydown="handleKeydown">
       <button
           type="button"
           class="mt-1 p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -232,5 +205,5 @@ const handleKeydown = (e: KeyboardEvent) => {
         </div>
       </div>
     </div>
-  </div>
+  </DraggableDialog>
 </template>

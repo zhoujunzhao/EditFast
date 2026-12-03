@@ -3,14 +3,9 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check, Trash2 } from '@lucide/vue'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
+import DraggableDialog from './DraggableDialog.vue'
 import {
   encodeBase64Utf8,
   decodeBase64Utf8,
@@ -31,7 +26,6 @@ const outputText = ref('')
 const errorMsg = ref('')
 const copied = ref(false)
 
-// 每次打开弹窗时，如果编辑器有选中的单行/多行文本，自动填入输入框
 watch(open, (isOpen) => {
   if (isOpen) {
     errorMsg.value = ''
@@ -43,7 +37,6 @@ watch(open, (isOpen) => {
   }
 })
 
-// 切换 Base64 / URL 模式时清空错误提示
 watch(mode, () => {
   errorMsg.value = ''
 })
@@ -80,7 +73,6 @@ const handleDecode = () => {
   }
 }
 
-// 将输出框的内容交换到输入框，方便连续反向转换
 const handleSwap = () => {
   errorMsg.value = ''
   const temp = inputText.value
@@ -109,13 +101,8 @@ const handleClear = () => {
 </script>
 
 <template>
-  <Dialog v-model:open="open">
-    <DialogContent class="sm:max-w-140 rounded-none select-none">
-      <DialogHeader>
-        <DialogTitle class="text-base">{{ t('topMenu.tools.codecTitle') }}</DialogTitle>
-      </DialogHeader>
-
-      <!-- 模式切换标签：Base64 / URL -->
+  <DraggableDialog v-model:open="open" :title="t('topMenu.tools.codecTitle')" :width="540">
+    <div class="space-y-3">
       <Tabs v-model="mode" class="w-full">
         <TabsList class="grid w-full grid-cols-2 rounded-none h-8 p-0.5">
           <TabsTrigger value="base64" class="rounded-none text-xs h-7">
@@ -127,7 +114,6 @@ const handleClear = () => {
         </TabsList>
       </Tabs>
 
-      <!-- 输入区域 -->
       <div class="space-y-2">
         <textarea
             v-model="inputText"
@@ -136,7 +122,6 @@ const handleClear = () => {
             class="w-full resize-none border border-border bg-background p-2.5 font-mono text-xs outline-none focus:border-primary select-text"
         />
 
-        <!-- 中间操作按钮栏 -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
             <Button size="sm" class="h-7 rounded-none text-xs gap-1" @click="handleEncode">
@@ -172,12 +157,10 @@ const handleClear = () => {
           </div>
         </div>
 
-        <!-- 错误提示 -->
         <p v-if="errorMsg" class="text-xs text-destructive">
           {{ errorMsg }}
         </p>
 
-        <!-- 结果输出区域 -->
         <textarea
             v-model="outputText"
             readonly
@@ -186,6 +169,6 @@ const handleClear = () => {
             class="w-full resize-none border border-border bg-muted/40 p-2.5 font-mono text-xs outline-none select-text"
         />
       </div>
-    </DialogContent>
-  </Dialog>
+    </div>
+  </DraggableDialog>
 </template>

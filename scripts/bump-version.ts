@@ -1,4 +1,9 @@
-const rawArg = Bun.argv.slice(2).pop()
+const rawArgs = Bun.argv.slice(2)
+const shouldBuildWin = rawArgs.includes('--build-win')
+const versionArgs = rawArgs.filter(
+  arg => arg !== '--build-win' && arg !== '--version' && arg !== '-v'
+)
+const rawArg = versionArgs.pop()
 
 if (rawArg) {
   const pkg = await Bun.file('package.json').json()
@@ -18,7 +23,7 @@ if (rawArg) {
   } else if (/^\d+\.\d+\.\d+$/.test(rawArg)) {
     nextVersion = rawArg
   } else {
-    console.error('用法: bun run build-windows [0.1.4 | 0.1.* | 0.*.0 | 0.*.*]')
+    console.error('用法: bun run build-ver-win --version [0.1.5 | 0.1.* | 0.*.0 | 0.*.*]')
     process.exit(1)
   }
 
@@ -34,6 +39,15 @@ if (rawArg) {
   await Bun.write('src-tauri/Cargo.toml', updatedCargo)
 
   console.log(`✅ 版本号已从 ${currentVersion} 更新为: ${nextVersion}`)
+}
+
+if (shouldBuildWin) {
+  console.log('🚀 开始执行 Windows 单文件打包...')
+  const proc = Bun.spawnSync(
+    ['bun', 'run', 'tauri', 'build', '--target', 'x86_64-pc-windows-msvc', '--no-bundle'],
+    { stdout: 'inherit', stderr: 'inherit', stdin: 'inherit' }
+  )
+  process.exit(proc.exitCode ?? 0)
 }
 
 export {}

@@ -2,16 +2,11 @@
 import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Sun, Moon, Minus, Plus, RotateCcw } from '@lucide/vue'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useAppSettings } from '@/composables/useAppSettings'
+import DraggableDialog from './DraggableDialog.vue'
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{
@@ -19,10 +14,20 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { appSettings, resetSettings } = useAppSettings()
+const { appSettings, fontOptions, loadSystemFonts, resetSettings } = useAppSettings()
 
 watch(
-    () => [appSettings.theme, appSettings.fontSize, appSettings.wordWrap],
+    open,
+    (isOpen) => {
+      if (isOpen) {
+        void loadSystemFonts()
+      }
+    },
+    { immediate: true }
+)
+
+watch(
+    () => [appSettings.theme, appSettings.fontFamily, appSettings.fontSize, appSettings.wordWrap],
     () => {
       emit('change')
     }
@@ -34,12 +39,8 @@ const changeFontSize = (delta: number) => {
 </script>
 
 <template>
-  <Dialog v-model:open="open">
-    <DialogContent class="sm:max-w-105 rounded-none select-none">
-      <DialogHeader>
-        <DialogTitle class="text-base">{{ t('topMenu.setting.dialogTitle') }}</DialogTitle>
-      </DialogHeader>
-
+  <DraggableDialog v-model:open="open" :title="t('topMenu.setting.dialogTitle')" :width="420">
+    <div class="space-y-3">
       <div class="py-3 space-y-4 border-y border-border/60 text-xs">
         <!-- 外观主题切换 -->
         <div class="flex items-center justify-between gap-4">
@@ -64,6 +65,25 @@ const changeFontSize = (delta: number) => {
               <span>{{ t('topMenu.setting.themeDark') }}</span>
             </button>
           </div>
+        </div>
+
+        <!-- 系统已安装字体选择 -->
+        <div class="flex items-center justify-between gap-4">
+          <span class="font-medium text-foreground shrink-0">{{ t('topMenu.setting.fontFamily') }}</span>
+          <NativeSelect
+              v-model="appSettings.fontFamily"
+              class="h-7 w-48 rounded-none text-xs py-1"
+              :style="{ fontFamily: appSettings.fontFamily }"
+          >
+            <NativeSelectOption
+                v-for="item in fontOptions"
+                :key="item.value"
+                :value="item.value"
+                :style="{ fontFamily: item.value }"
+            >
+              {{ item.labelKey ? t(item.labelKey) : item.label }}
+            </NativeSelectOption>
+          </NativeSelect>
         </div>
 
         <!-- 字体大小调节 -->
@@ -108,7 +128,7 @@ const changeFontSize = (delta: number) => {
         </div>
       </div>
 
-      <DialogFooter class="flex items-center justify-between sm:justify-between">
+      <div class="flex items-center justify-between">
         <Button variant="ghost" size="sm" class="rounded-none gap-1.5 text-xs" @click="resetSettings">
           <RotateCcw class="h-3.5 w-3.5" />
           <span>{{ t('topMenu.setting.reset') }}</span>
@@ -116,7 +136,7 @@ const changeFontSize = (delta: number) => {
         <Button variant="outline" size="sm" class="rounded-none text-xs" @click="open = false">
           {{ t('topMenu.about.close') }}
         </Button>
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>
+      </div>
+    </div>
+  </DraggableDialog>
 </template>

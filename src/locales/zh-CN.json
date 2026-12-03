@@ -63,6 +63,8 @@
       "themeLight": "浅色",
       "themeDark": "深色",
       "fontSize": "字体大小",
+      "fontFamily": "字体",
+      "fontDefault": "系统默认等宽",
       "wordWrap": "自动折行",
       "reset": "恢复默认",
       "lang": "语言",

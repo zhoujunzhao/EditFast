@@ -1,8 +1,46 @@
-import { reactive, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
 import type { AppSettings } from '@/utils/tabCache'
+
+export const DEFAULT_FONT_FAMILY =
+  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+
+export interface FontOption {
+  value: string
+  labelKey?: string
+  label?: string
+}
+
+const BUILTIN_FONT_OPTIONS: FontOption[] = [
+  { value: DEFAULT_FONT_FAMILY, labelKey: 'topMenu.setting.fontDefault' }
+]
+
+const systemFontsLoaded = ref(false)
+const fontOptions = ref<FontOption[]>([...BUILTIN_FONT_OPTIONS])
+
+export async function loadSystemFonts() {
+  if (systemFontsLoaded.value) return
+  try {
+    const names = await invoke<string[]>('get_system_fonts')
+    if (Array.isArray(names) && names.length > 0) {
+      const mapped: FontOption[] = names.map((name) => {
+        const escaped = name.replace(/'/g, "\\'")
+        return {
+          value: `'${escaped}', monospace`,
+          label: name
+        }
+      })
+      fontOptions.value = [...BUILTIN_FONT_OPTIONS, ...mapped]
+      systemFontsLoaded.value = true
+    }
+  } catch (e) {
+    console.error('获取系统字体列表失败:', e)
+  }
+}
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: (localStorage.getItem('edit-fast-theme') as 'light' | 'dark') || 'light',
+  fontFamily: localStorage.getItem('edit-fast-font-family') || DEFAULT_FONT_FAMILY,
   fontSize: Number(localStorage.getItem('edit-fast-font-size')) || 14,
   wordWrap: localStorage.getItem('edit-fast-word-wrap') !== 'false'
 }
@@ -29,6 +67,13 @@ watch(
 )
 
 watch(
+  () => appSettings.fontFamily,
+  (val) => {
+    localStorage.setItem('edit-fast-font-family', val)
+  }
+)
+
+watch(
   () => appSettings.fontSize,
   (val) => {
     localStorage.setItem('edit-fast-font-size', String(val))
@@ -48,6 +93,9 @@ export function useAppSettings() {
     if (saved.theme === 'light' || saved.theme === 'dark') {
       appSettings.theme = saved.theme
     }
+    if (typeof saved.fontFamily === 'string' && saved.fontFamily.trim()) {
+      appSettings.fontFamily = saved.fontFamily
+    }
     if (typeof saved.fontSize === 'number' && saved.fontSize >= 12 && saved.fontSize <= 28) {
       appSettings.fontSize = saved.fontSize
     }
@@ -58,12 +106,15 @@ export function useAppSettings() {
 
   const resetSettings = () => {
     appSettings.theme = 'light'
+    appSettings.fontFamily = DEFAULT_FONT_FAMILY
     appSettings.fontSize = 14
     appSettings.wordWrap = true
   }
 
   return {
     appSettings,
+    fontOptions,
+    loadSystemFonts,
     hydrateSettings,
     resetSettings
   }

@@ -32,7 +32,12 @@
     0.*.0 或 0.*.* 保持第一阶，当前第二阶 +1 且第三阶置 0（如 0.1.3 -> 0.2.0）
 
 ### 修改版本号并且进行 Windows 打包
-`bun run build-ver-win --version *.*.*`  
+`bun run build-ver-win --version 0.1.*`  
+或
+`bun run build-ver-win -v 0.1.*`
+或
+`bun run build-ver-win 0.1.*`  
+
 `*.*.*` 样式参考修改版本号
 
 
