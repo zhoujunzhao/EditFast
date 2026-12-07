@@ -4,8 +4,10 @@ import { invoke } from '@tauri-apps/api/core'
 import { message } from '@tauri-apps/plugin-dialog'
 import {
   FileIcon, FolderIcon, InfoIcon, SaveIcon, SettingsIcon,
-  RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, Search, Replace,
-  Braces, Minimize2, Binary, Link2, Languages, LogOut
+  RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, Search, Replace,
+  Braces, Minimize2, Binary, Link2, Languages, LogOut,
+  CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
+  Rows3, CopyPlus, Trash2
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -16,6 +18,7 @@ import { useI18n } from 'vue-i18n'
 import WindowControls from './WindowControls.vue'
 import {getCurrentWindow} from "@tauri-apps/api/window";
 import { LANGUAGE_OPTIONS, type EditorLanguage } from '@/utils/languageHelper'
+import {  type CaseTransformMode } from '@/utils/textTools'
 
 
 const appWindow = getCurrentWindow()
@@ -40,11 +43,15 @@ const emit = defineEmits<{
   (e: 'cut'): void
   (e: 'copy'): void
   (e: 'paste'): void
+  (e: 'select-all'): void
   (e: 'find'): void
   (e: 'replace'): void
   (e: 'open-about'): void
   (e: 'change-language', lang: EditorLanguage): void
   (e: 'open-settings'): void
+  (e: 'transform-case', mode: CaseTransformMode): void
+  (e: 'duplicate-lines'): void
+  (e: 'delete-lines'): void
 }>()
 
 const { t, locale } = useI18n()
@@ -129,6 +136,49 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
             <MenubarItem :disabled="!hasActiveTab" @click="emit('paste')">
               <ClipboardPaste /> {{ t('topMenu.edit.paste') }} <MenubarShortcut>Ctrl+V</MenubarShortcut>
             </MenubarItem>
+            <MenubarSeparator />
+            <MenubarItem :disabled="!hasActiveTab" @click="emit('select-all')">
+              <TextSelect /> {{ t('topMenu.edit.selectAll') }} <MenubarShortcut>Ctrl+A</MenubarShortcut>
+            </MenubarItem>
+            <MenubarSeparator />
+            <MenubarSub>
+              <MenubarSubTrigger :disabled="!hasActiveTab" class="gap-2">
+                <CaseSensitive class="h-4 w-4 text-muted-foreground" />
+                <span>{{ t('topMenu.edit.changeCase') }}</span>
+              </MenubarSubTrigger>
+              <MenubarSubContent>
+                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'lowercase')">
+                  <CaseLower /> {{ t('topMenu.edit.toLowerCase') }} <MenubarShortcut>Ctrl+Shift+L</MenubarShortcut>
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'uppercase')">
+                  <CaseUpper /> {{ t('topMenu.edit.toUpperCase') }} <MenubarShortcut>Ctrl+Shift+U</MenubarShortcut>
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'invert')">
+                  <ArrowUpDown /> {{ t('topMenu.edit.invertCase') }} <MenubarShortcut>Ctrl+Shift+I</MenubarShortcut>
+                </MenubarItem>
+                <MenubarSeparator />
+                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'title')">
+                  <ALargeSmall /> {{ t('topMenu.edit.titleCase') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'sentence')">
+                  <Type /> {{ t('topMenu.edit.sentenceCase') }}
+                </MenubarItem>
+              </MenubarSubContent>
+            </MenubarSub>
+            <MenubarSub>
+              <MenubarSubTrigger :disabled="!hasActiveTab" class="gap-2">
+                <Rows3 class="h-4 w-4 text-muted-foreground" />
+                <span>{{ t('topMenu.edit.lineOps') }}</span>
+              </MenubarSubTrigger>
+              <MenubarSubContent>
+                <MenubarItem :disabled="!hasActiveTab" @click="emit('duplicate-lines')">
+                  <CopyPlus /> {{ t('topMenu.edit.duplicateLine') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab" @click="emit('delete-lines')">
+                  <Trash2 /> {{ t('topMenu.edit.deleteLine') }} <MenubarShortcut>Ctrl+D</MenubarShortcut>
+                </MenubarItem>
+              </MenubarSubContent>
+            </MenubarSub>
           </MenubarGroup>
         </MenubarContent>
       </MenubarMenu>

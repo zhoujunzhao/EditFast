@@ -4,15 +4,34 @@ import { useI18n } from 'vue-i18n'
 import { EditorView, basicSetup } from 'codemirror'
 import { EditorState, Compartment, Prec, type Extension } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
-import { undo as cmUndo, redo as cmRedo, indentWithTab } from '@codemirror/commands'
+import {
+  undo as cmUndo,
+  redo as cmRedo,
+  selectAll as cmSelectAll,
+  undoDepth,
+  redoDepth,
+  indentWithTab,
+  copyLineDown,
+  deleteLine
+} from '@codemirror/commands'
 import { search } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { writeText, readText } from '@tauri-apps/plugin-clipboard-manager'
-import { Scissors, CopyIcon, ClipboardPaste } from '@lucide/vue'
+import {
+  UndoIcon,
+  RedoIcon,
+  Scissors,
+  CopyIcon,
+  ClipboardPaste,
+  TextSelect,
+  SaveIcon,
+  X
+} from '@lucide/vue'
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuShortcut,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
@@ -31,6 +50,7 @@ import {
   type EditorLanguage
 } from '@/utils/languageHelper'
 import { useAppSettings } from '@/composables/useAppSettings'
+import { transformTextCase, type CaseTransformMode } from '@/utils/textTools'
 
 export type { SearchOptions }
 
@@ -38,16 +58,21 @@ const props = defineProps<{
   modelValue: string
   fileName: string
   language?: EditorLanguage
+  pinned?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
+  (e: 'save'): void
+  (e: 'close-tab'): void
 }>()
 
 const { t } = useI18n()
 const { appSettings } = useAppSettings()
 const editorContainer = ref<HTMLElement | null>(null)
 const hasSelection = ref(false)
+const canUndo = ref(false)
+const canRedo = ref(false)
 let view: EditorView | null = null
 
 const themeCompartment = new Compartment()
@@ -188,6 +213,15 @@ const handleContextMenuOpen = (isOpen: boolean) => {
   if (isOpen && view) {
     const { from, to } = view.state.selection.main
     hasSelection.value = from !== to
+    canUndo.value = undoDepth(view.state) > 0
+    canRedo.value = redoDepth(view.state) > 0
+  }
+}
+
+const selectAll = () => {
+  if (view) {
+    cmSelectAll(view)
+    view.focus()
   }
 }
 
@@ -220,8 +254,44 @@ const paste = async () => {
   }
 }
 
+const transformCase = (mode: CaseTransformMode) => {
+  if (!view) return
+  const { from, to } = view.state.selection.main
+  if (from !== to) {
+    const selected = view.state.sliceDoc(from, to)
+    const converted = transformTextCase(selected, mode)
+    view.dispatch({
+      changes: { from, to, insert: converted },
+      selection: { anchor: from, head: from + converted.length }
+    })
+  } else {
+    const fullText = view.state.doc.toString()
+    if (!fullText) return
+    const converted = transformTextCase(fullText, mode)
+    if (converted !== fullText) {
+      view.dispatch({
+        changes: { from: 0, to: fullText.length, insert: converted }
+      })
+    }
+  }
+  view.focus()
+}
+
+const duplicateLines = () => {
+  if (!view) return
+  copyLineDown(view)
+  view.focus()
+}
+
+const deleteLines = () => {
+  if (!view) return
+  deleteLine(view)
+  view.focus()
+}
+
+
 defineExpose({
-  focus, undo, redo, cut, copy, paste,
+  focus, undo, redo, cut, copy, paste, selectAll, transformCase, duplicateLines, deleteLines,
   getSelectedText,
   refreshLayout,
   syncSearchQuery: (opts: SearchOptions) => syncCmSearchQuery(view, opts),
@@ -240,6 +310,19 @@ defineExpose({
     </ContextMenuTrigger>
 
     <ContextMenuContent class="w-40 rounded-none">
+      <ContextMenuItem class="rounded-none text-xs" :disabled="!canUndo" @click="undo">
+        <UndoIcon class="h-3.5 w-3.5" />
+        <span>{{ t('topMenu.edit.undo') }}</span>
+        <ContextMenuShortcut>Ctrl+Z</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem class="rounded-none text-xs" :disabled="!canRedo" @click="redo">
+        <RedoIcon class="h-3.5 w-3.5" />
+        <span>{{ t('topMenu.edit.redo') }}</span>
+        <ContextMenuShortcut>Ctrl+Y</ContextMenuShortcut>
+      </ContextMenuItem>
+
+      <ContextMenuSeparator />
+
       <ContextMenuItem class="rounded-none text-xs" :disabled="!hasSelection" @click="cut">
         <Scissors class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.edit.cut') }}</span>
@@ -255,6 +338,31 @@ defineExpose({
         <span>{{ t('topMenu.edit.paste') }}</span>
         <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
       </ContextMenuItem>
+
+      <ContextMenuSeparator />
+
+      <ContextMenuItem class="rounded-none text-xs" :disabled="!modelValue" @click="selectAll">
+        <TextSelect class="h-3.5 w-3.5" />
+        <span>{{ t('topMenu.edit.selectAll') }}</span>
+        <ContextMenuShortcut>Ctrl+A</ContextMenuShortcut>
+      </ContextMenuItem>
+
+      <ContextMenuSeparator />
+
+      <ContextMenuItem class="rounded-none text-xs" @click="emit('save')">
+        <SaveIcon class="h-3.5 w-3.5" />
+        <span>{{ t('topMenu.file.save') }}</span>
+        <ContextMenuShortcut>Ctrl+S</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem
+          class="rounded-none text-xs"
+          :disabled="!!pinned"
+          @click="emit('close-tab')"
+      >
+        <X class="h-3.5 w-3.5" />
+        <span>{{ t('tabs.closeCurrent') }}</span>
+      </ContextMenuItem>
+
     </ContextMenuContent>
   </ContextMenu>
 </template>

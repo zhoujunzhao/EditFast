@@ -27,3 +27,32 @@ export function encodeUrlStr(str: string): string {
 export function decodeUrlStr(str: string): string {
   return decodeURIComponent(str.trim())
 }
+
+export type CaseTransformMode = 'lowercase' | 'uppercase' | 'invert' | 'title' | 'sentence'
+
+export function transformTextCase(text: string, mode: CaseTransformMode): string {
+  switch (mode) {
+    case 'lowercase':
+      return text.toLowerCase()
+    case 'uppercase':
+      return text.toUpperCase()
+    case 'invert':
+      return Array.from(text)
+        .map((ch) => {
+          const lower = ch.toLowerCase()
+          const upper = ch.toUpperCase()
+          if (ch === lower && ch !== upper) return upper
+          if (ch === upper && ch !== lower) return lower
+          return ch
+        })
+        .join('')
+    case 'title':
+      return text
+        .toLowerCase()
+        .replace(/(^|[\s\-_/.,;:!?()[\]{}"'`~@#$%^&*+=|\\<>])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase())
+    case 'sentence':
+      return text
+        .toLowerCase()
+        .replace(/(^\s*|[.!?。！？]\s+|\n\s*)([a-z])/g, (_, prefix, ch) => prefix + ch.toUpperCase())
+  }
+}

@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { useEditorTabs } from '@/composables/useEditorTabs'
 import { useTabDragSort } from '@/composables/useTabDragSort'
+import type { CaseTransformMode } from '@/utils/textTools'
 
 const MIN_TAB_WIDTH = 60
 const MAX_TAB_WIDTH = 120
@@ -24,6 +25,20 @@ const {
 const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = useTabDragSort(moveTab)
 
 const editorRefs = new Map<string, InstanceType<typeof CodeEditor>>()
+
+const transformActiveCase = (mode: CaseTransformMode) => {
+  if (activeTab.value) editorRefs.get(activeTab.value)?.transformCase(mode)
+}
+
+const duplicateActiveLines = () => {
+  if (activeTab.value) editorRefs.get(activeTab.value)?.duplicateLines()
+}
+
+const deleteActiveLines = () => {
+  if (activeTab.value) editorRefs.get(activeTab.value)?.deleteLines()
+}
+
+
 const setEditorRef = (id: string, el: any) => {
   if (el) editorRefs.set(id, el)
   else editorRefs.delete(id)
@@ -34,6 +49,7 @@ const redoActive = () => { if (activeTab.value) editorRefs.get(activeTab.value)?
 const cutActive = () => { if (activeTab.value) editorRefs.get(activeTab.value)?.cut() }
 const copyActive = () => { if (activeTab.value) editorRefs.get(activeTab.value)?.copy() }
 const pasteActive = () => { if (activeTab.value) editorRefs.get(activeTab.value)?.paste() }
+const selectAllActive = () => { if (activeTab.value) editorRefs.get(activeTab.value)?.selectAll() }
 
 const getActiveSelectedText = () => (activeTab.value ? editorRefs.get(activeTab.value)?.getSelectedText() || '' : '')
 const syncSearchQuery = (opts: SearchOptions) =>
@@ -55,11 +71,12 @@ const onDblClickBlank = (e: MouseEvent) => {
 defineExpose({
   currentTab, hasDirtyTabs, createNewTab: addTab, openFile,
   saveActiveFile, saveActiveFileAs, saveAllFiles,
-  undoActive, redoActive, cutActive, copyActive, pasteActive,
+  undoActive, redoActive, cutActive, copyActive, pasteActive, selectAllActive,
   getActiveSelectedText, syncSearchQuery, execFindNext, execFindPrev,
   execReplaceOne, execReplaceAll, clearSearch,
   setActiveEncoding, flushAllCaches, handleDroppedPaths, formatActiveJson, minifyActiveJson,
-  setWindowState, setActiveLanguage, syncSession
+  setWindowState, setActiveLanguage, syncSession,
+  transformActiveCase, duplicateActiveLines, deleteActiveLines
 })
 
 const focusActiveEditor = async () => {
@@ -104,7 +121,7 @@ watch(activeTab, () => {
               <TabsTrigger
                   :value="tab.id"
                   :data-tab-index="index"
-                  :title="tab.title"
+                  :title="tab.pinned ? `${tab.title} (${t('tabs.pinnedTip')})` : tab.title"
                   @pointerdown="handleTabPointerDown(index, $event)"
                   @click="focusActiveEditor"
                   :class="[
@@ -183,8 +200,11 @@ watch(activeTab, () => {
                 :model-value="tab.content"
                 :file-name="tab.title"
                 :language="tab.language"
+                :pinned="tab.pinned"
                 class="flex-1 h-full min-h-0 w-full"
                 @update:model-value="(val) => handleContentChange(tab.id, val)"
+                @save="saveActiveFile"
+                @close-tab="removeTab(tab.id)"
             />
           </TabsContent>
         </template>

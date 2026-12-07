@@ -50,7 +50,7 @@ const handleOpenWebsite = async () => {
       </div>
 
       <div class="py-3 text-xs text-muted-foreground space-y-2 border-y border-border/60">
-        <p class="text-foreground leading-relaxed">{{ t('topMenu.about.desc') }}</p>
+
         <p>{{ t('topMenu.about.author') }}: {{ appAuthors }}</p>
         <p class="flex items-center gap-1">
           <span>{{ t('topMenu.about.website') }}:</span>
@@ -62,7 +62,7 @@ const handleOpenWebsite = async () => {
             {{ websiteUrl }}
           </a>
         </p>
-        <p>{{ t('topMenu.about.techStack') }}: Tauri 2 · Vue 3 · TypeScript · CodeMirror 6 · shadcn-vue</p>
+        <p class="text-foreground leading-relaxed">{{ t('topMenu.about.desc') }}</p>
       </div>
 
       <div class="flex justify-end">

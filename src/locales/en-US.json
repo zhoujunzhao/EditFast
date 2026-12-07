@@ -15,7 +15,17 @@
       "redo": "Redo",
       "cut": "Cut",
       "copy": "Copy",
-      "paste": "Paste"
+      "paste": "Paste",
+      "selectAll": "Select All",
+      "changeCase": "Convert Case",
+      "toLowerCase": "lowercase",
+      "toUpperCase": "UPPERCASE",
+      "invertCase": "iNVERT cASE",
+      "titleCase": "Capitalize Each Word",
+      "sentenceCase": "Sentence case",
+      "lineOps": "Line Operations",
+      "duplicateLine": "Duplicate Line",
+      "deleteLine": "Delete Line"
     },
     "search": {
       "self": "Search",
@@ -75,12 +85,11 @@
     },
     "about": {
       "self": "About",
-      "title": "About EditFast",
-      "desc": "A lightweight and speedy notepad built on Tauri 2+Vue 3.",
+      "title": "About",
+      "desc": "It's nothing, just a notepad, simple and straightforward.",
       "version": "Version",
       "author": "Author",
       "website": "Website",
-      "techStack": "Tech Stack",
       "close": "Close"
     }
   },
@@ -108,6 +117,7 @@
     "closeAll": "Close All",
     "pinTab": "Pin Tab",
     "unpinTab": "Unpin Tab",
+    "pinnedTip": "Pinned",
     "copyFullPath": "Copy Full Path",
     "copyFullPathSuccess": "Full path copied to clipboard"
   },

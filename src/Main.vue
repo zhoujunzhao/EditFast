@@ -73,6 +73,22 @@ const handleSearchClose = () => {
 const handleKeydown = (e: KeyboardEvent) => {
   if (e.ctrlKey || e.metaKey) {
     const key = e.key.toLowerCase()
+    if (e.shiftKey && !e.altKey) {
+      if (key === 'u') {
+        e.preventDefault()
+        middleEditRef.value?.transformActiveCase('uppercase')
+        return
+      } else if (key === 'l') {
+        e.preventDefault()
+        middleEditRef.value?.transformActiveCase('lowercase')
+        return
+      } else if (key === 'i') {
+        e.preventDefault()
+        middleEditRef.value?.transformActiveCase('invert')
+        return
+      }
+    }
+
     if (key === 'n') {
       e.preventDefault()
       middleEditRef.value?.createNewTab()
@@ -90,6 +106,9 @@ const handleKeydown = (e: KeyboardEvent) => {
     } else if (key === 'h') {
       e.preventDefault()
       openFindDialog(true)
+    }else if (key === 'd' && !e.shiftKey && !e.altKey) {
+      e.preventDefault()
+      middleEditRef.value?.deleteActiveLines()
     }
   }
 }
@@ -116,6 +135,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
           @cut="middleEditRef?.cutActive()"
           @copy="middleEditRef?.copyActive()"
           @paste="middleEditRef?.pasteActive()"
+          @select-all="middleEditRef?.selectAllActive()"
           @find="openFindDialog(false)"
           @replace="openFindDialog(true)"
           @open-about="aboutOpen = true"
@@ -123,6 +143,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
           :current-language="activeTabInfo?.language || 'plaintext'"
           @change-language="(lang) => middleEditRef?.setActiveLanguage(lang)"
           @open-settings="settingsOpen = true"
+          @transform-case="(mode) => middleEditRef?.transformActiveCase(mode)"
+          @duplicate-lines="middleEditRef?.duplicateActiveLines()"
+          @delete-lines="middleEditRef?.deleteActiveLines()"
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"

@@ -15,7 +15,17 @@
       "redo": "重做",
       "cut": "剪切",
       "copy": "复制",
-      "paste": "粘贴"
+      "paste": "粘贴",
+      "selectAll": "全选",
+      "changeCase": "转换大小写",
+      "toLowerCase": "转成小写",
+      "toUpperCase": "转成大写",
+      "invertCase": "大小写转换",
+      "titleCase": "每词第一个字母大写",
+      "sentenceCase": "每句第一个字母大写",
+      "lineOps": "行操作",
+      "duplicateLine": "复制行",
+      "deleteLine": "删除行"
     },
     "search": {
       "self": "查找",
@@ -75,12 +85,11 @@
     },
     "about": {
       "self": "关于",
-      "title": "关于 EditFast",
-      "desc": "基于 Tauri 2 + Vue 3 构建的轻量级极速记事本。",
+      "title": "关于",
+      "desc": "没啥，就是一个记事本，简简单单的。",
       "version": "版本",
       "author": "作者",
       "website": "官网",
-      "techStack": "技术栈",
       "close": "关闭"
     }
   },
@@ -108,6 +117,7 @@
     "closeAll": "关闭全部标签",
     "pinTab": "固定标签",
     "unpinTab": "取消固定",
+    "pinnedTip": "已固定",
     "copyFullPath": "复制完整路径",
     "copyFullPathSuccess": "完整路径已复制到剪切板"
   },
