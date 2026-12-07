@@ -9,10 +9,25 @@ import {
 } from '@tauri-apps/plugin-fs'
 import { invoke } from '@tauri-apps/api/core'
 import { normalizeEncodingLabel } from './encodingHelper'
-import { readFileSmart, readFileWithEncoding, writeFileWithEncoding } from './streamReader'
+import {
+  MAX_FULL_EDIT_SIZE,
+  PREVIEW_CHUNK_SIZE,
+  readFileChunk,
+  readFileSmart,
+  readFileWithEncoding,
+  writeFileWithEncoding
+} from './streamReader'
 import { detectLanguageByFileName, type EditorLanguage } from '@/utils/languageHelper'
 
-export { normalizeEncodingLabel, readFileSmart, readFileWithEncoding, writeFileWithEncoding }
+export {
+  MAX_FULL_EDIT_SIZE,
+  PREVIEW_CHUNK_SIZE,
+  normalizeEncodingLabel,
+  readFileChunk,
+  readFileSmart,
+  readFileWithEncoding,
+  writeFileWithEncoding
+}
 
 export interface TabItem {
   id: string
@@ -27,6 +42,11 @@ export interface TabItem {
   fileSize?: number | null
   isLoading?: boolean
   loadProgress?: number
+  // 大文件分页只读预览状态
+  isLargePreview?: boolean
+  chunkOffset?: number
+  chunkNextOffset?: number
+  chunkHistory?: number[]
 }
 
 export interface WindowState {
@@ -157,6 +177,26 @@ export async function loadSessionFromTemp(): Promise<{
 
       if (meta.filePath && (await exists(meta.filePath))) {
         const currentFp = await getFileFingerprint(meta.filePath)
+        if (currentFp && currentFp.size > MAX_FULL_EDIT_SIZE) {
+          const chunk = await readFileChunk(meta.filePath, 0, PREVIEW_CHUNK_SIZE, savedEncoding)
+          if (hasTmp) await removeTabTempFile(meta.id)
+          tabs.push({
+            ...meta,
+            isDirty: false,
+            lastModified: currentFp.mtime,
+            fileSize: currentFp.size,
+            encoding: normalizeEncodingLabel(chunk.encoding),
+            language: 'plaintext',
+            content: chunk.content,
+            isLoading: false,
+            loadProgress: 100,
+            isLargePreview: true,
+            chunkOffset: chunk.offset,
+            chunkNextOffset: chunk.next_offset,
+            chunkHistory: []
+          })
+          continue
+        }
         const isFileModifiedExternally =
           currentFp !== null &&
           meta.lastModified !== undefined &&

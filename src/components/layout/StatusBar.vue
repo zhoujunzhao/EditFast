@@ -19,6 +19,7 @@ const charCount = computed(() => {
   <!-- 左侧：保存状态与本地路径 -->
   <div class="flex items-center gap-3 min-w-0">
     <template v-if="activeTabInfo">
+      <span v-if="activeTabInfo.isLargePreview" class="text-amber-600 dark:text-amber-400 shrink-0">只读预览</span>
       <span v-if="!activeTabInfo.filePath" class="text-amber-600 dark:text-amber-400 shrink-0">
         {{ t('status.draft') }}
       </span>

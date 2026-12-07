@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FolderDown } from '@lucide/vue'
 import TopMenu from '@/components/layout/TopMenu.vue'
@@ -29,6 +29,7 @@ const searchTriggerKey = ref(0)
 const searchMatchStat = ref({ current: 0, total: 0 })
 
 const activeTabInfo = computed(() => middleEditRef.value?.currentTab ?? null)
+const isEditableTab = computed(() => Boolean(activeTabInfo.value && !activeTabInfo.value.isLargePreview))
 
 const { isDraggingOver } = useWindowLifecycle({
   onSaveWindowState: (state) => middleEditRef.value?.setWindowState(state),
@@ -44,6 +45,7 @@ const openCodecDialog = (targetMode: 'base64' | 'url') => {
 
 const openFindDialog = (withReplace = false) => {
   if (!activeTabInfo.value) return
+  if (withReplace && activeTabInfo.value.isLargePreview) return
   const selected = middleEditRef.value?.getActiveSelectedText() || ''
   searchInitialText.value = selected && !selected.includes('\n') ? selected : ''
   searchShowReplace.value = withReplace
@@ -61,9 +63,11 @@ const handleFindPrev = (opts: SearchOptions) => {
   searchMatchStat.value = middleEditRef.value?.execFindPrev(opts) || { current: 0, total: 0 }
 }
 const handleReplaceOne = (opts: SearchOptions) => {
+  if (!isEditableTab.value) return
   searchMatchStat.value = middleEditRef.value?.execReplaceOne(opts) || { current: 0, total: 0 }
 }
 const handleReplaceAll = (opts: SearchOptions) => {
+  if (!isEditableTab.value) return
   searchMatchStat.value = middleEditRef.value?.execReplaceAll(opts) || { current: 0, total: 0 }
 }
 const handleSearchClose = () => {
@@ -76,15 +80,15 @@ const handleKeydown = (e: KeyboardEvent) => {
     if (e.shiftKey && !e.altKey) {
       if (key === 'u') {
         e.preventDefault()
-        middleEditRef.value?.transformActiveCase('uppercase')
+        if (isEditableTab.value) middleEditRef.value?.transformActiveCase('uppercase')
         return
       } else if (key === 'l') {
         e.preventDefault()
-        middleEditRef.value?.transformActiveCase('lowercase')
+        if (isEditableTab.value) middleEditRef.value?.transformActiveCase('lowercase')
         return
       } else if (key === 'i') {
         e.preventDefault()
-        middleEditRef.value?.transformActiveCase('invert')
+        if (isEditableTab.value) middleEditRef.value?.transformActiveCase('invert')
         return
       }
     }
@@ -98,19 +102,28 @@ const handleKeydown = (e: KeyboardEvent) => {
     } else if (key === 's') {
       e.preventDefault()
       if (e.altKey) middleEditRef.value?.saveAllFiles()
-      else if (e.shiftKey) middleEditRef.value?.saveActiveFileAs()
-      else middleEditRef.value?.saveActiveFile()
+      else if (e.shiftKey) {
+        if (isEditableTab.value) middleEditRef.value?.saveActiveFileAs()
+      } else {
+        if (isEditableTab.value) middleEditRef.value?.saveActiveFile()
+      }
     } else if (key === 'f') {
       e.preventDefault()
       openFindDialog(false)
     } else if (key === 'h') {
       e.preventDefault()
       openFindDialog(true)
-    }else if (key === 'd' && !e.shiftKey && !e.altKey) {
+    } else if (key === 'd' && !e.shiftKey && !e.altKey) {
       e.preventDefault()
-      middleEditRef.value?.deleteActiveLines()
+      if (isEditableTab.value) middleEditRef.value?.deleteActiveLines()
     }
   }
+}
+
+const handleJumpLargeHit = async (offset: number, opts: SearchOptions) => {
+  await middleEditRef.value?.jumpToLargeFileOffset(offset)
+  await nextTick()
+  searchMatchStat.value = middleEditRef.value?.execFindNext(opts) || { current: 0, total: 0 }
 }
 
 onMounted(() => window.addEventListener('keydown', handleKeydown, true))
@@ -123,6 +136,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
       <top-menu
           :current-encoding="activeTabInfo?.encoding || 'UTF-8'"
           :has-active-tab="!!activeTabInfo"
+          :is-large-preview="!!activeTabInfo?.isLargePreview"
           @new-file="middleEditRef?.createNewTab()"
           @open-file="middleEditRef?.openFile()"
           @save-file="middleEditRef?.saveActiveFile()"
@@ -149,6 +163,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"
+          :is-large-preview="!!activeTabInfo?.isLargePreview"
           :has-dirty-tabs="!!middleEditRef?.hasDirtyTabs"
           @new-file="middleEditRef?.createNewTab()"
           @open-file="middleEditRef?.openFile()"
@@ -159,7 +174,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
           @find="openFindDialog(false)"
           @replace="openFindDialog(true)"
       />
-
     </header>
 
     <main class="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -167,7 +181,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
     </main>
 
     <footer class="shrink-0 flex h-6 items-center justify-between border-t bg-muted/30 px-3 text-[11px] text-muted-foreground">
-      <status-bar :active-tab-info="activeTabInfo"  />
+      <status-bar :active-tab-info="activeTabInfo" />
     </footer>
 
     <div
@@ -185,13 +199,18 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
         :trigger-key="searchTriggerKey"
         :active-tab-id="activeTabInfo?.id || ''"
         :match-stat="searchMatchStat"
+        :is-large-preview="!!activeTabInfo?.isLargePreview"
+        :active-file-path="activeTabInfo?.filePath"
+        :active-encoding="activeTabInfo?.encoding"
         @query-change="handleSearchQuery"
         @find-next="handleFindNext"
         @find-prev="handleFindPrev"
         @replace-one="handleReplaceOne"
         @replace-all="handleReplaceAll"
+        @jump-large-hit="handleJumpLargeHit"
         @close="handleSearchClose"
     />
+
 
     <codec-dialog v-model:open="codecOpen" v-model:mode="codecMode" :initial-text="codecInitialText" />
     <about-dialog v-model:open="aboutOpen" />

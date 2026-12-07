@@ -16,10 +16,9 @@ import {
 } from '@/components/ui/menubar'
 import { useI18n } from 'vue-i18n'
 import WindowControls from './WindowControls.vue'
-import {getCurrentWindow} from "@tauri-apps/api/window";
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { LANGUAGE_OPTIONS, type EditorLanguage } from '@/utils/languageHelper'
-import {  type CaseTransformMode } from '@/utils/textTools'
-
+import { type CaseTransformMode } from '@/utils/textTools'
 
 const appWindow = getCurrentWindow()
 
@@ -27,6 +26,7 @@ defineProps<{
   currentEncoding: string
   hasActiveTab: boolean
   currentLanguage: EditorLanguage
+  isLargePreview?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -103,10 +103,10 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
             <FolderIcon /> {{ t('topMenu.file.open') }} <MenubarShortcut>Ctrl+O</MenubarShortcut>
           </MenubarItem>
           <MenubarSeparator />
-          <MenubarItem :disabled="!hasActiveTab" @click="emit('save-file')">
+          <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('save-file')">
             <SaveIcon /> {{ t('topMenu.file.save') }} <MenubarShortcut>Ctrl+S</MenubarShortcut>
           </MenubarItem>
-          <MenubarItem :disabled="!hasActiveTab" @click="emit('save-as')">
+          <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('save-as')">
             <SaveIcon /> {{ t('topMenu.file.saveAs') }} <MenubarShortcut>Ctrl+Shift+S</MenubarShortcut>
           </MenubarItem>
           <MenubarSeparator />
@@ -120,20 +120,20 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
         <MenubarTrigger>{{ t('topMenu.edit.self') }}</MenubarTrigger>
         <MenubarContent>
           <MenubarGroup>
-            <MenubarItem :disabled="!hasActiveTab" @click="emit('undo')">
+            <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('undo')">
               <UndoIcon /> {{ t('topMenu.edit.undo') }} <MenubarShortcut>Ctrl+Z</MenubarShortcut>
             </MenubarItem>
-            <MenubarItem :disabled="!hasActiveTab" @click="emit('redo')">
+            <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('redo')">
               <RedoIcon /> {{ t('topMenu.edit.redo') }} <MenubarShortcut>Ctrl+Y</MenubarShortcut>
             </MenubarItem>
             <MenubarSeparator />
-            <MenubarItem :disabled="!hasActiveTab" @click="emit('cut')">
+            <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('cut')">
               <Scissors /> {{ t('topMenu.edit.cut') }} <MenubarShortcut>Ctrl+X</MenubarShortcut>
             </MenubarItem>
             <MenubarItem :disabled="!hasActiveTab" @click="emit('copy')">
               <CopyIcon /> {{ t('topMenu.edit.copy') }} <MenubarShortcut>Ctrl+C</MenubarShortcut>
             </MenubarItem>
-            <MenubarItem :disabled="!hasActiveTab" @click="emit('paste')">
+            <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('paste')">
               <ClipboardPaste /> {{ t('topMenu.edit.paste') }} <MenubarShortcut>Ctrl+V</MenubarShortcut>
             </MenubarItem>
             <MenubarSeparator />
@@ -142,39 +142,39 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
             </MenubarItem>
             <MenubarSeparator />
             <MenubarSub>
-              <MenubarSubTrigger :disabled="!hasActiveTab" class="gap-2">
+              <MenubarSubTrigger :disabled="!hasActiveTab || !!isLargePreview" class="gap-2">
                 <CaseSensitive class="h-4 w-4 text-muted-foreground" />
                 <span>{{ t('topMenu.edit.changeCase') }}</span>
               </MenubarSubTrigger>
               <MenubarSubContent>
-                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'lowercase')">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('transform-case', 'lowercase')">
                   <CaseLower /> {{ t('topMenu.edit.toLowerCase') }} <MenubarShortcut>Ctrl+Shift+L</MenubarShortcut>
                 </MenubarItem>
-                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'uppercase')">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('transform-case', 'uppercase')">
                   <CaseUpper /> {{ t('topMenu.edit.toUpperCase') }} <MenubarShortcut>Ctrl+Shift+U</MenubarShortcut>
                 </MenubarItem>
-                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'invert')">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('transform-case', 'invert')">
                   <ArrowUpDown /> {{ t('topMenu.edit.invertCase') }} <MenubarShortcut>Ctrl+Shift+I</MenubarShortcut>
                 </MenubarItem>
                 <MenubarSeparator />
-                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'title')">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('transform-case', 'title')">
                   <ALargeSmall /> {{ t('topMenu.edit.titleCase') }}
                 </MenubarItem>
-                <MenubarItem :disabled="!hasActiveTab" @click="emit('transform-case', 'sentence')">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('transform-case', 'sentence')">
                   <Type /> {{ t('topMenu.edit.sentenceCase') }}
                 </MenubarItem>
               </MenubarSubContent>
             </MenubarSub>
             <MenubarSub>
-              <MenubarSubTrigger :disabled="!hasActiveTab" class="gap-2">
+              <MenubarSubTrigger :disabled="!hasActiveTab || !!isLargePreview" class="gap-2">
                 <Rows3 class="h-4 w-4 text-muted-foreground" />
                 <span>{{ t('topMenu.edit.lineOps') }}</span>
               </MenubarSubTrigger>
               <MenubarSubContent>
-                <MenubarItem :disabled="!hasActiveTab" @click="emit('duplicate-lines')">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('duplicate-lines')">
                   <CopyPlus /> {{ t('topMenu.edit.duplicateLine') }}
                 </MenubarItem>
-                <MenubarItem :disabled="!hasActiveTab" @click="emit('delete-lines')">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('delete-lines')">
                   <Trash2 /> {{ t('topMenu.edit.deleteLine') }} <MenubarShortcut>Ctrl+D</MenubarShortcut>
                 </MenubarItem>
               </MenubarSubContent>
@@ -190,7 +190,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
             <MenubarItem :disabled="!hasActiveTab" @click="emit('find')">
               <Search /> {{ t('topMenu.search.find') }} <MenubarShortcut>Ctrl+F</MenubarShortcut>
             </MenubarItem>
-            <MenubarItem :disabled="!hasActiveTab" @click="emit('replace')">
+            <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('replace')">
               <Replace /> {{ t('topMenu.search.replace') }} <MenubarShortcut>Ctrl+H</MenubarShortcut>
             </MenubarItem>
           </MenubarGroup>
@@ -225,14 +225,13 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
         </MenubarContent>
       </MenubarMenu>
 
-
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.tools.self') }}</MenubarTrigger>
         <MenubarContent>
-          <MenubarItem :disabled="!hasActiveTab" @click="emit('format-json')">
+          <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('format-json')">
             <Braces /> {{ t('topMenu.tools.formatJson') }}
           </MenubarItem>
-          <MenubarItem :disabled="!hasActiveTab" @click="emit('minify-json')">
+          <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('minify-json')">
             <Minimize2 /> {{ t('topMenu.tools.minifyJson') }}
           </MenubarItem>
           <MenubarSeparator />

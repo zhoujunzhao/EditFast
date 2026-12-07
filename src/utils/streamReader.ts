@@ -9,9 +9,64 @@ import {
   normalizeEncodingLabel,
   stripBomBytes
 } from './encodingHelper'
+import {
+  STREAM_READ_THRESHOLD,
+  STREAM_READ_CHUNK_SIZE,
+  MAX_FULL_EDIT_SIZE,
+  PREVIEW_CHUNK_SIZE
+} from './fileLimits'
 
-const STREAM_THRESHOLD = 100 * 1024 * 1024
-const CHUNK_SIZE = 4 * 1024 * 1024
+export { MAX_FULL_EDIT_SIZE, PREVIEW_CHUNK_SIZE }
+
+export interface FileChunkResult {
+  content: string
+  offset: number
+  next_offset: number
+  total_size: number
+  encoding: string
+  eof: boolean
+}
+
+export interface LargeSearchHit {
+  offset: number
+  preview: string
+  percent: number
+}
+
+export interface LargeSearchResult {
+  hits: LargeSearchHit[]
+  truncated: boolean
+}
+
+export async function searchLargeFile(
+  filePath: string,
+  query: string,
+  encoding: string,
+  caseSensitive: boolean,
+  maxResults = 500
+): Promise<LargeSearchResult> {
+  return await invoke<LargeSearchResult>('search_large_file', {
+    path: filePath,
+    query,
+    encoding: normalizeEncodingLabel(encoding),
+    caseSensitive,
+    maxResults
+  })
+}
+
+export async function readFileChunk(
+  filePath: string,
+  offset: number,
+  maxBytes = PREVIEW_CHUNK_SIZE,
+  forcedEncoding?: string
+): Promise<FileChunkResult> {
+  return await invoke<FileChunkResult>('read_file_chunk', {
+    path: filePath,
+    offset,
+    maxBytes,
+    encoding: forcedEncoding ? normalizeEncodingLabel(forcedEncoding) : null
+  })
+}
 
 export async function readFileWithEncoding(
   filePath: string,
@@ -21,7 +76,11 @@ export async function readFileWithEncoding(
   const fileStat = await stat(filePath)
   const totalSize = fileStat.size
 
-  if (totalSize <= STREAM_THRESHOLD) {
+  if (totalSize > MAX_FULL_EDIT_SIZE) {
+    throw new Error('FILE_TOO_LARGE_FOR_FULL_EDIT')
+  }
+
+  if (totalSize <= STREAM_READ_THRESHOLD) {
     const bytes = await readFile(filePath)
     return detectAndDecodeBytes(bytes, forcedEncoding)
   }
@@ -36,7 +95,7 @@ export async function readFileWithEncoding(
   let isFirstChunk = true
 
   try {
-    const buffer = new Uint8Array(CHUNK_SIZE)
+    const buffer = new Uint8Array(STREAM_READ_CHUNK_SIZE)
     while (true) {
       const n = await fileHandle.read(buffer)
       if (n === null || n === 0) break

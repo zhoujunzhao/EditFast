@@ -6,11 +6,14 @@ import { message, save } from '@tauri-apps/plugin-dialog'
 import {
   getFileFingerprint,
   normalizeEncodingLabel,
+  PREVIEW_CHUNK_SIZE,
+  readFileChunk,
   readFileWithEncoding,
   removeTabTempFile,
   writeFileWithEncoding,
   type TabItem
 } from '@/utils/tabCache'
+
 import type { FileWatcherManager } from '@/utils/fileWatcher'
 import {detectLanguageByFileName} from "@/utils/languageHelper";
 
@@ -34,6 +37,8 @@ export function useTabFileSaver(
   }
 
   const saveTab = async (tab: TabItem): Promise<boolean> => {
+    if (tab.isLargePreview) return false
+
     let targetPath = tab.filePath
     const isNewPath = !targetPath
 
@@ -71,7 +76,7 @@ export function useTabFileSaver(
   }
 
   const saveActiveFileAs = async () => {
-    if (!currentTab.value) return
+    if (!currentTab.value || currentTab.value.isLargePreview) return
     const chosen = await save({ defaultPath: currentTab.value.filePath || currentTab.value.title })
     if (!chosen) return
 
@@ -105,6 +110,28 @@ export function useTabFileSaver(
     const tab = currentTab.value
     if (!tab) return
     const normalized = normalizeEncodingLabel(targetEncoding)
+
+    if (tab.isLargePreview && tab.filePath) {
+      try {
+        const chunk = await readFileChunk(
+          tab.filePath,
+          tab.chunkOffset ?? 0,
+          PREVIEW_CHUNK_SIZE,
+          normalized
+        )
+        tab.content = chunk.content
+        tab.encoding = normalized
+        tab.chunkOffset = chunk.offset
+        tab.chunkNextOffset = chunk.next_offset
+        await deps.syncSession()
+      } catch (e: any) {
+        await message(`按 ${normalized} 重新解码分块失败:\n${e?.message || String(e)}`, {
+          kind: 'error'
+        })
+      }
+      return
+    }
+
     if (tab.encoding === normalized) return
 
     if (

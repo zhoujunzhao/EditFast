@@ -51,6 +51,8 @@ import {
 } from '@/utils/languageHelper'
 import { useAppSettings } from '@/composables/useAppSettings'
 import { transformTextCase, type CaseTransformMode } from '@/utils/textTools'
+import { EDITOR_LIGHT_MODE_SIZE } from '@/utils/fileLimits'
+
 
 export type { SearchOptions }
 
@@ -59,6 +61,7 @@ const props = defineProps<{
   fileName: string
   language?: EditorLanguage
   pinned?: boolean
+  readonly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -78,8 +81,6 @@ let view: EditorView | null = null
 const themeCompartment = new Compartment()
 const fontCompartment = new Compartment()
 const wrapCompartment = new Compartment()
-
-const LARGE_FILE_LEN = 5 * 1024 * 1024
 
 const buildFontTheme = (fontFamily: string, fontSize: number): Extension =>
     EditorView.theme({
@@ -110,7 +111,7 @@ const initEditor = () => {
   if (view) view.destroy()
 
   const docText = props.modelValue ?? ''
-  const isLargeFile = docText.length > LARGE_FILE_LEN
+  const isLargeFile = docText.length > EDITOR_LIGHT_MODE_SIZE
   const resolvedLang = props.language || detectLanguageByFileName(props.fileName)
 
   const extensions: Extension[] = [
@@ -124,6 +125,7 @@ const initEditor = () => {
     basicSetup,
     search({ top: true }),
     ...(isLargeFile ? [] : getLanguageExtensionById(resolvedLang)),
+    ...(props.readonly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
     wrapCompartment.of(buildWrapExtension(appSettings.wordWrap, isLargeFile)),
     themeCompartment.of(buildThemeExtension(appSettings.theme)),
     fontCompartment.of(buildFontTheme(appSettings.fontFamily, appSettings.fontSize)),
@@ -170,7 +172,7 @@ watch(
     () => appSettings.wordWrap,
     (newWrap) => {
       if (!view) return
-      const isLargeFile = view.state.doc.length > LARGE_FILE_LEN
+      const isLargeFile = view.state.doc.length > EDITOR_LIGHT_MODE_SIZE
       view.dispatch({
         effects: wrapCompartment.reconfigure(buildWrapExtension(newWrap, isLargeFile))
       })
@@ -186,7 +188,7 @@ watch(
         return
       }
       if (safeVal !== view.state.doc.toString()) {
-        if (view.state.doc.length === 0 && safeVal.length > LARGE_FILE_LEN) {
+        if (view.state.doc.length === 0 && safeVal.length > EDITOR_LIGHT_MODE_SIZE) {
           initEditor()
           return
         }
@@ -197,6 +199,8 @@ watch(
     },
     { flush: 'post' }
 )
+
+watch(() => props.readonly, () => initEditor())
 
 const focus = () => view?.focus()
 const refreshLayout = () => view?.requestMeasure()
@@ -323,7 +327,7 @@ defineExpose({
 
       <ContextMenuSeparator />
 
-      <ContextMenuItem class="rounded-none text-xs" :disabled="!hasSelection" @click="cut">
+      <ContextMenuItem class="rounded-none text-xs" :disabled="!hasSelection || !!readonly" @click="cut">
         <Scissors class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.edit.cut') }}</span>
         <ContextMenuShortcut>Ctrl+X</ContextMenuShortcut>
@@ -333,7 +337,7 @@ defineExpose({
         <span>{{ t('topMenu.edit.copy') }}</span>
         <ContextMenuShortcut>Ctrl+C</ContextMenuShortcut>
       </ContextMenuItem>
-      <ContextMenuItem class="rounded-none text-xs" @click="paste">
+      <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="paste">
         <ClipboardPaste class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.edit.paste') }}</span>
         <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
@@ -349,11 +353,12 @@ defineExpose({
 
       <ContextMenuSeparator />
 
-      <ContextMenuItem class="rounded-none text-xs" @click="emit('save')">
+      <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="emit('save')">
         <SaveIcon class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.file.save') }}</span>
         <ContextMenuShortcut>Ctrl+S</ContextMenuShortcut>
       </ContextMenuItem>
+
       <ContextMenuItem
           class="rounded-none text-xs"
           :disabled="!!pinned"

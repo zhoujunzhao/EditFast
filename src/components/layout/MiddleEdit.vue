@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plus, X, ArrowUpDown, Loader2, Pin } from '@lucide/vue'
+import {
+  Plus, X, ArrowUpDown, Loader2, Pin,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning
+} from '@lucide/vue'
 import CodeEditor, { type SearchOptions } from '@/components/layout/CodeEditor.vue'
 import TabContextMenu from '@/components/layout/TabContextMenu.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -19,7 +22,7 @@ const {
   syncSession, addTab, openFile, saveActiveFile, saveActiveFileAs,
   saveAllFiles, setActiveEncoding, removeTab, closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab,
   togglePosition, handleContentChange, flushAllCaches, handleDroppedPaths, moveTab,
-  formatActiveJson, minifyActiveJson, setWindowState, setActiveLanguage
+  formatActiveJson, minifyActiveJson, setWindowState, setActiveLanguage, loadLargePreviewChunk
 } = useEditorTabs()
 
 const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = useTabDragSort(moveTab)
@@ -37,7 +40,6 @@ const duplicateActiveLines = () => {
 const deleteActiveLines = () => {
   if (activeTab.value) editorRefs.get(activeTab.value)?.deleteLines()
 }
-
 
 const setEditorRef = (id: string, el: any) => {
   if (el) editorRefs.set(id, el)
@@ -68,6 +70,31 @@ const onDblClickBlank = (e: MouseEvent) => {
   if (e.target === e.currentTarget) addTab()
 }
 
+const formatBytes = (bytes?: number | null) => {
+  if (!bytes || bytes <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = Math.floor(Math.log(bytes) / Math.log(1024))
+  return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${units[i]}`
+}
+
+const getPreviewPercent = (tab: any) => {
+  if (!tab.fileSize) return 0
+  return Math.min(100, Math.round(((tab.chunkNextOffset || 0) / tab.fileSize) * 100))
+}
+
+const handleJumpPercent = (tab: any, e: Event) => {
+  const val = Number((e.target as HTMLInputElement).value)
+  if (!Number.isNaN(val)) {
+    void loadLargePreviewChunk(tab, 'jump', val)
+  }
+}
+
+const jumpToLargeFileOffset = async (offset: number) => {
+  if (!currentTab.value || !currentTab.value.isLargePreview) return
+  await loadLargePreviewChunk(currentTab.value, 'offset', offset)
+}
+
+
 defineExpose({
   currentTab, hasDirtyTabs, createNewTab: addTab, openFile,
   saveActiveFile, saveActiveFileAs, saveAllFiles,
@@ -76,7 +103,8 @@ defineExpose({
   execReplaceOne, execReplaceAll, clearSearch,
   setActiveEncoding, flushAllCaches, handleDroppedPaths, formatActiveJson, minifyActiveJson,
   setWindowState, setActiveLanguage, syncSession,
-  transformActiveCase, duplicateActiveLines, deleteActiveLines
+  transformActiveCase, duplicateActiveLines, deleteActiveLines,
+  jumpToLargeFileOffset
 })
 
 const focusActiveEditor = async () => {
@@ -125,9 +153,9 @@ watch(activeTab, () => {
                   @pointerdown="handleTabPointerDown(index, $event)"
                   @click="focusActiveEditor"
                   :class="[
-                  isDraggingTab && draggingIndex === index ? 'opacity-40 cursor-grabbing' : '',
-                  isDraggingTab && dragOverIndex === index && draggingIndex !== index ? 'border-l-2 border-l-primary bg-accent/60' : ''
-                ]"
+                    isDraggingTab && draggingIndex === index ? 'opacity-40 cursor-grabbing' : '',
+                    isDraggingTab && dragOverIndex === index && draggingIndex !== index ? 'border-l-2 border-l-primary bg-accent/60' : ''
+                  ]"
                   class="w-full h-8 px-3 rounded-none border-r border-b border-border/60 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-none flex items-center justify-between gap-2 text-xs overflow-hidden transition-opacity"
               >
                 <span class="truncate pointer-events-none">
@@ -193,19 +221,95 @@ watch(activeTab, () => {
               </div>
             </div>
 
-            <CodeEditor
-                v-else
-                :key="tab.id"
-                :ref="(el) => setEditorRef(tab.id, el)"
-                :model-value="tab.content"
-                :file-name="tab.title"
-                :language="tab.language"
-                :pinned="tab.pinned"
-                class="flex-1 h-full min-h-0 w-full"
-                @update:model-value="(val) => handleContentChange(tab.id, val)"
-                @save="saveActiveFile"
-                @close-tab="removeTab(tab.id)"
-            />
+            <template v-else>
+              <div
+                  v-if="tab.isLargePreview"
+                  class="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs"
+              >
+                <div class="flex items-center gap-2 text-amber-700 dark:text-amber-300">
+                  <FileWarning class="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {{ t('tabs.largePreviewBanner', {
+                    start: formatBytes(tab.chunkOffset),
+                    end: formatBytes(tab.chunkNextOffset),
+                    total: formatBytes(tab.fileSize)
+                  }) }}
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-1">
+                    <span class="text-muted-foreground">{{ t('tabs.jumpPercent') }}:</span>
+                    <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        :value="getPreviewPercent(tab)"
+                        @change="(e) => handleJumpPercent(tab, e)"
+                        class="h-6 w-14 border border-border bg-background px-1.5 text-center font-mono text-xs outline-none focus:border-primary"
+                    />
+                    <span class="text-muted-foreground">%</span>
+                  </div>
+
+                  <button
+                      type="button"
+                      :disabled="(tab.chunkOffset || 0) <= 0"
+                      @click="loadLargePreviewChunk(tab, 'first')"
+                      :title="t('tabs.firstChunk')"
+                      class="inline-flex h-6 items-center gap-0.5 border border-border bg-background px-2 text-xs hover:bg-muted disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ChevronsLeft class="h-3.5 w-3.5" />
+                    <span>{{ t('tabs.firstChunk') }}</span>
+                  </button>
+
+                  <button
+                      type="button"
+                      :disabled="(tab.chunkOffset || 0) <= 0"
+                      @click="loadLargePreviewChunk(tab, 'prev')"
+                      class="inline-flex h-6 items-center gap-0.5 border border-border bg-background px-2 text-xs hover:bg-muted disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft class="h-3.5 w-3.5" />
+                    <span>{{ t('tabs.prevChunk') }}</span>
+                  </button>
+
+                  <button
+                      type="button"
+                      :disabled="(tab.chunkNextOffset || 0) >= (tab.fileSize || 0)"
+                      @click="loadLargePreviewChunk(tab, 'next')"
+                      class="inline-flex h-6 items-center gap-0.5 border border-border bg-background px-2 text-xs hover:bg-muted disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <span>{{ t('tabs.nextChunk') }}</span>
+                    <ChevronRight class="h-3.5 w-3.5" />
+                  </button>
+
+                  <button
+                      type="button"
+                      :disabled="(tab.chunkNextOffset || 0) >= (tab.fileSize || 0)"
+                      @click="loadLargePreviewChunk(tab, 'last')"
+                      :title="t('tabs.lastChunk')"
+                      class="inline-flex h-6 items-center gap-0.5 border border-border bg-background px-2 text-xs hover:bg-muted disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <span>{{ t('tabs.lastChunk') }}</span>
+                    <ChevronsRight class="h-3.5 w-3.5" />
+                  </button>
+
+                </div>
+              </div>
+
+              <CodeEditor
+                  :key="tab.id"
+                  :ref="(el) => setEditorRef(tab.id, el)"
+                  :model-value="tab.content"
+                  :file-name="tab.title"
+                  :language="tab.language"
+                  :pinned="tab.pinned"
+                  :readonly="tab.isLargePreview"
+                  class="flex-1 h-full min-h-0 w-full"
+                  @update:model-value="(val) => handleContentChange(tab.id, val)"
+                  @save="saveActiveFile"
+                  @close-tab="removeTab(tab.id)"
+              />
+            </template>
           </TabsContent>
         </template>
 

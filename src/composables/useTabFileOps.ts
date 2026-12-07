@@ -4,6 +4,10 @@ import { basename } from '@tauri-apps/api/path'
 import { ask, message, open } from '@tauri-apps/plugin-dialog'
 import {
   getFileFingerprint,
+  MAX_FULL_EDIT_SIZE,
+  normalizeEncodingLabel,
+  PREVIEW_CHUNK_SIZE,
+  readFileChunk,
   readFileSmart,
   readFileWithEncoding,
   removeTabTempFile,
@@ -31,7 +35,7 @@ export function useTabFileOps(
   const watcher = new FileWatcherManager()
 
   const bindFileWatcher = (tab: TabItem) => {
-    if (!tab.filePath) return
+    if (!tab.filePath || tab.isLargePreview) return
     watcher.start(tab.id, tab.filePath, async () => {
       const target = tabs.value.find(item => item.id === tab.id)
       if (!target || !target.filePath) return
@@ -127,7 +131,20 @@ export function useTabFileOps(
     if (!reactiveTab) return
 
     try {
-      if (cachedMatch) {
+      if (currentFp && currentFp.size > MAX_FULL_EDIT_SIZE) {
+        const chunk = await readFileChunk(selected, 0, PREVIEW_CHUNK_SIZE)
+        reactiveTab.content = chunk.content
+        reactiveTab.encoding = normalizeEncodingLabel(chunk.encoding)
+        reactiveTab.language = 'plaintext'
+        reactiveTab.isDirty = false
+        reactiveTab.isLargePreview = true
+        reactiveTab.chunkOffset = chunk.offset
+        reactiveTab.chunkNextOffset = chunk.next_offset
+        reactiveTab.chunkHistory = []
+        reactiveTab.loadProgress = 100
+        reactiveTab.isLoading = false
+        await removeTabTempFile(newTabId)
+      } else if (cachedMatch) {
         reactiveTab.content = cachedMatch.content
         reactiveTab.isDirty = true
         reactiveTab.isLoading = false
@@ -204,12 +221,69 @@ export function useTabFileOps(
 
   const saverOps = useTabFileSaver(tabs, currentTab, watcher, bindFileWatcher, deps)
 
+  const loadLargePreviewChunk = async (
+    tab: TabItem,
+    direction: 'first' | 'prev' | 'next' | 'last' | 'jump' | 'offset',
+    value?: number
+  ) => {
+    if (!tab.filePath || !tab.isLargePreview) return
+    const totalSize = tab.fileSize || 0
+    if (totalSize <= 0) return
+
+    let targetOffset = 0
+    const history = tab.chunkHistory || []
+
+    if (direction === 'first') {
+      targetOffset = 0
+    } else if (direction === 'last') {
+      targetOffset = Math.max(0, totalSize - PREVIEW_CHUNK_SIZE)
+    } else if (direction === 'prev') {
+      if (history.length > 0) {
+        targetOffset = history[history.length - 1]
+      } else if ((tab.chunkOffset ?? 0) > 0) {
+        targetOffset = Math.max(0, (tab.chunkOffset ?? 0) - PREVIEW_CHUNK_SIZE)
+      } else {
+        return
+      }
+    } else if (direction === 'next') {
+      targetOffset = tab.chunkNextOffset ?? 0
+      if (targetOffset >= totalSize) return
+    } else if (direction === 'jump') {
+      const clamped = Math.max(0, Math.min(100, value ?? 0))
+      targetOffset = Math.floor((totalSize * clamped) / 100)
+      if (targetOffset >= totalSize) {
+        targetOffset = Math.max(0, totalSize - PREVIEW_CHUNK_SIZE)
+      }
+    } else if (direction === 'offset') {
+      targetOffset = Math.max(0, (value ?? 0) - 64 * 1024)
+    }
+
+    try {
+      const chunk = await readFileChunk(tab.filePath, targetOffset, PREVIEW_CHUNK_SIZE, tab.encoding)
+      if (direction === 'prev' && history.length > 0) {
+        tab.chunkHistory = history.slice(0, -1)
+      } else if (direction === 'next') {
+        tab.chunkHistory = [...history, tab.chunkOffset ?? 0]
+      } else {
+        tab.chunkHistory = []
+      }
+      tab.content = chunk.content
+      tab.chunkOffset = chunk.offset
+      tab.chunkNextOffset = chunk.next_offset
+    } catch (e: any) {
+      await message(`读取大文件分块失败:\n${e?.message || String(e)}`, { kind: 'error' })
+    }
+  }
+
+
+
   return {
     watcher,
     bindFileWatcher,
     enqueueFilesToOpen,
     openFile,
     handleDroppedPaths,
+    loadLargePreviewChunk,
     ...saverOps
   }
 }

@@ -6,6 +6,180 @@ use tauri::{LogicalSize, Manager, Size, State};
 
 struct LaunchFilesState(Mutex<Vec<String>>);
 
+#[derive(serde::Serialize)]
+pub struct FileChunkResult {
+    pub content: String,
+    pub offset: u64,
+    pub next_offset: u64,
+    pub total_size: u64,
+    pub encoding: String,
+    pub eof: bool,
+}
+
+#[derive(serde::Serialize)]
+pub struct LargeSearchHit {
+    pub offset: u64,
+    pub preview: String,
+    pub percent: f64,
+}
+
+#[derive(serde::Serialize)]
+pub struct LargeSearchResult {
+    pub hits: Vec<LargeSearchHit>,
+    pub truncated: bool,
+}
+
+fn encode_search_needle(query: &str, encoding: &str, case_sensitive: bool) -> Vec<u8> {
+    let text = if case_sensitive {
+        query.to_string()
+    } else {
+        query.to_lowercase()
+    };
+    match encoding.to_uppercase().as_str() {
+        "GBK" => encoding_rs::GBK.encode(&text).0.into_owned(),
+        "UTF-16LE" => {
+            let mut out = Vec::with_capacity(text.len() * 2);
+            for u in text.encode_utf16() {
+                out.extend_from_slice(&u.to_le_bytes());
+            }
+            out
+        }
+        _ => text.into_bytes(),
+    }
+}
+
+fn decode_preview_snippet(bytes: &[u8], encoding: &str) -> String {
+    let raw = match encoding.to_uppercase().as_str() {
+        "GBK" => encoding_rs::GBK.decode(bytes).0.into_owned(),
+        "UTF-16LE" => {
+            let start = if bytes.len() % 2 != 0 { 1 } else { 0 };
+            let u16s: Vec<u16> = bytes[start..]
+                .chunks_exact(2)
+                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .collect();
+            String::from_utf16_lossy(&u16s)
+        }
+        _ => String::from_utf8_lossy(bytes).into_owned(),
+    };
+    raw.replace('\r', "")
+        .replace('\n', " ↵ ")
+        .trim()
+        .to_string()
+}
+
+#[tauri::command]
+fn search_large_file(
+    path: String,
+    query: String,
+    encoding: String,
+    case_sensitive: bool,
+    max_results: Option<usize>,
+) -> Result<LargeSearchResult, String> {
+    use std::io::Read;
+
+    if query.is_empty() {
+        return Ok(LargeSearchResult {
+            hits: Vec::new(),
+            truncated: false,
+        });
+    }
+
+    let mut file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+    let total_size = file.metadata().map_err(|e| e.to_string())?.len();
+    if total_size == 0 {
+        return Ok(LargeSearchResult {
+            hits: Vec::new(),
+            truncated: false,
+        });
+    }
+
+    let needle = encode_search_needle(&query, &encoding, case_sensitive);
+    if needle.is_empty() {
+        return Ok(LargeSearchResult {
+            hits: Vec::new(),
+            truncated: false,
+        });
+    }
+
+    let limit = max_results.unwrap_or(500).min(2000);
+    let chunk_size: usize = 4 * 1024 * 1024;
+    let overlap = needle.len().saturating_sub(1);
+    let mut window: Vec<u8> = Vec::with_capacity(chunk_size + overlap);
+    let mut read_buf = vec![0u8; chunk_size];
+    let mut file_offset: u64 = 0;
+    let mut hits = Vec::new();
+    let mut truncated = false;
+
+    loop {
+        let n = file.read(&mut read_buf).map_err(|e| e.to_string())?;
+        let is_eof = n == 0;
+        if !is_eof {
+            window.extend_from_slice(&read_buf[..n]);
+        }
+        if window.is_empty() {
+            break;
+        }
+
+        let search_buf: Vec<u8> = if case_sensitive {
+            window.clone()
+        } else {
+            window.iter().map(|b| b.to_ascii_lowercase()).collect()
+        };
+
+        // 到达文件末尾时扫描整个剩余缓冲区，防止最后 overlap 字节漏检
+        let search_limit = if is_eof {
+            window.len()
+        } else if window.len() > overlap {
+            window.len() - overlap
+        } else {
+            0
+        };
+
+        let mut pos = 0;
+        while pos < search_limit {
+            if let Some(rel) = search_buf[pos..]
+                .windows(needle.len())
+                .position(|w| w == needle.as_slice())
+            {
+                let match_idx = pos + rel;
+                let abs_offset = file_offset + (match_idx as u64);
+
+                let ctx_start = match_idx.saturating_sub(48);
+                let ctx_end = (match_idx + needle.len() + 64).min(window.len());
+                let preview = decode_preview_snippet(&window[ctx_start..ctx_end], &encoding);
+                let percent = ((abs_offset as f64 / total_size as f64) * 1000.0).round() / 10.0;
+
+                hits.push(LargeSearchHit {
+                    offset: abs_offset,
+                    preview,
+                    percent,
+                });
+
+                if hits.len() >= limit {
+                    truncated = true;
+                    return Ok(LargeSearchResult { hits, truncated });
+                }
+
+                pos = match_idx + needle.len();
+            } else {
+                break;
+            }
+        }
+
+        if is_eof {
+            break;
+        }
+
+        if window.len() > overlap {
+            let keep_from = window.len() - overlap;
+            file_offset += keep_from as u64;
+            window.drain(..keep_from);
+        }
+    }
+
+    Ok(LargeSearchResult { hits, truncated })
+}
+
 fn extract_valid_files(args: impl Iterator<Item = String>) -> Vec<String> {
     let current_exe = std::env::current_exe().ok();
     args.filter(|arg| {
@@ -169,6 +343,146 @@ fn write_file_with_encoding(path: String, content: String, encoding: String) -> 
     std::fs::write(&path, bytes).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn read_file_chunk(
+    path: String,
+    offset: u64,
+    max_bytes: usize,
+    encoding: Option<String>,
+) -> Result<FileChunkResult, String> {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let mut file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+    let total_size = file.metadata().map_err(|e| e.to_string())?.len();
+
+    let resolved_encoding = match encoding {
+        Some(enc) if !enc.trim().is_empty() => enc.to_uppercase(),
+        _ => {
+            let probe_len = std::cmp::min(65536, total_size) as usize;
+            let mut probe_buf = vec![0u8; probe_len];
+            file.read_exact(&mut probe_buf).map_err(|e| e.to_string())?;
+            if probe_buf.starts_with(&[0xFF, 0xFE]) {
+                "UTF-16LE".to_string()
+            } else if probe_buf.starts_with(&[0xEF, 0xBB, 0xBF]) {
+                "UTF-8".to_string()
+            } else {
+                let mut check_end = probe_len;
+                while check_end > 0 && (probe_buf[check_end - 1] & 0b1100_0000) == 0b1000_0000 {
+                    check_end -= 1;
+                }
+                if check_end > 0 && (probe_buf[check_end - 1] & 0b1000_0000) != 0 {
+                    check_end -= 1;
+                }
+                match std::str::from_utf8(&probe_buf[..check_end]) {
+                    Ok(_) => {
+                        if probe_buf[..check_end].iter().all(|&b| b <= 0x7F) && check_end > 0 {
+                            "ASCII".to_string()
+                        } else {
+                            "UTF-8".to_string()
+                        }
+                    }
+                    Err(_) => "GBK".to_string(),
+                }
+            }
+        }
+    };
+
+    let mut start_offset = offset;
+    if resolved_encoding == "UTF-16LE" {
+        if start_offset < 2 && total_size >= 2 {
+            start_offset = 2;
+        } else if start_offset % 2 != 0 {
+            start_offset -= 1;
+        }
+    } else if (resolved_encoding == "UTF-8" || resolved_encoding == "ASCII") && start_offset == 0 {
+        let mut bom = [0u8; 3];
+        file.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+        if file.read_exact(&mut bom).is_ok() && bom == [0xEF, 0xBB, 0xBF] {
+            start_offset = 3;
+        }
+    }
+
+    if start_offset >= total_size {
+        return Ok(FileChunkResult {
+            content: String::new(),
+            offset: total_size,
+            next_offset: total_size,
+            total_size,
+            encoding: resolved_encoding,
+            eof: true,
+        });
+    }
+
+    file.seek(SeekFrom::Start(start_offset))
+        .map_err(|e| e.to_string())?;
+    let mut read_len = std::cmp::min(max_bytes as u64, total_size - start_offset) as usize;
+    if resolved_encoding == "UTF-16LE"
+        && read_len % 2 != 0
+        && start_offset + (read_len as u64) < total_size
+    {
+        read_len -= 1;
+    }
+
+    let mut buffer = vec![0u8; read_len];
+    file.read_exact(&mut buffer).map_err(|e| e.to_string())?;
+
+    let mut valid_len = read_len;
+    if start_offset + (read_len as u64) < total_size {
+        if resolved_encoding == "UTF-16LE" {
+            let mut i = read_len;
+            while i >= 2 {
+                if buffer[i - 2] == b'\n' && buffer[i - 1] == 0x00 {
+                    valid_len = i;
+                    break;
+                }
+                i -= 2;
+            }
+        } else if let Some(pos) = buffer.iter().rposition(|&b| b == b'\n') {
+            valid_len = pos + 1;
+        }
+    }
+
+    let mut skip_head = 0usize;
+    if start_offset > 3 {
+        if resolved_encoding == "UTF-16LE" {
+            let mut i = 0;
+            while i + 1 < valid_len {
+                if buffer[i] == b'\n' && buffer[i + 1] == 0x00 {
+                    skip_head = i + 2;
+                    break;
+                }
+                i += 2;
+            }
+        } else if let Some(pos) = buffer[..valid_len].iter().position(|&b| b == b'\n') {
+            skip_head = pos + 1;
+        }
+    }
+
+    let slice = &buffer[skip_head..valid_len];
+    let content = match resolved_encoding.as_str() {
+        "GBK" => encoding_rs::GBK.decode(slice).0.into_owned(),
+        "UTF-16LE" => {
+            let u16s: Vec<u16> = slice
+                .chunks_exact(2)
+                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .collect();
+            String::from_utf16_lossy(&u16s)
+        }
+        _ => String::from_utf8_lossy(slice).into_owned(),
+    };
+
+    let actual_offset = start_offset + (skip_head as u64);
+    let next_offset = start_offset + (valid_len as u64);
+    Ok(FileChunkResult {
+        content,
+        offset: actual_offset,
+        next_offset,
+        total_size,
+        encoding: resolved_encoding,
+        eof: next_offset >= total_size,
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let initial_files = extract_valid_files(std::env::args().skip(1));
@@ -242,7 +556,9 @@ pub fn run() {
             take_launch_files,
             check_windows_context_menu,
             toggle_windows_context_menu,
-            write_file_with_encoding
+            write_file_with_encoding,
+            read_file_chunk,
+            search_large_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

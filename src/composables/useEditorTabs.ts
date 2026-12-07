@@ -164,7 +164,7 @@ export function useEditorTabs() {
 
   const handleContentChange = (tabId: string, val: string) => {
     const targetTab = tabs.value.find(item => item.id === tabId)
-    if (!targetTab) return
+    if (!targetTab || targetTab.isLargePreview) return
     if (val === targetTab.content) return
     const wasClean = !targetTab.isDirty
     targetTab.content = val
@@ -232,6 +232,7 @@ export function useEditorTabs() {
     minifyActiveJson: fileOps.minifyActiveJson,
     addTab, moveTab, removeTab,
     closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab,
-    setActiveEncoding, togglePosition, handleContentChange, setActiveLanguage
+    setActiveEncoding, togglePosition, handleContentChange, setActiveLanguage,
+    loadLargePreviewChunk: fileOps.loadLargePreviewChunk
   }
 }

@@ -10,12 +10,15 @@ import {
   ChevronDown,
   CaseSensitive,
   WholeWord,
-  Regex
+  Regex,
+  HardDrive,
+  Loader2
 } from '@lucide/vue'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import type { SearchOptions } from './CodeEditor.vue'
 import DraggableDialog from './DraggableDialog.vue'
+import { searchLargeFile, type LargeSearchHit } from '@/utils/streamReader'
 
 const open = defineModel<boolean>('open', { default: false })
 const showReplace = defineModel<boolean>('showReplace', { default: false })
@@ -25,6 +28,9 @@ const props = defineProps<{
   triggerKey?: number
   activeTabId?: string
   matchStat: { current: number; total: number }
+  isLargePreview?: boolean
+  activeFilePath?: string | null
+  activeEncoding?: string
 }>()
 
 const emit = defineEmits<{
@@ -33,6 +39,7 @@ const emit = defineEmits<{
   (e: 'find-prev', opts: SearchOptions): void
   (e: 'replace-one', opts: SearchOptions): void
   (e: 'replace-all', opts: SearchOptions): void
+  (e: 'jump-large-hit', offset: number, opts: SearchOptions): void
   (e: 'close'): void
 }>()
 
@@ -47,9 +54,35 @@ const form = reactive<SearchOptions>({
   regexp: false
 })
 
+const isScanningDisk = ref(false)
+const diskHits = ref<LargeSearchHit[]>([])
+const diskTruncated = ref(false)
+const hasScannedDisk = ref(false)
+
+watch(
+    () => [props.activeTabId, form.search, form.caseSensitive],
+    () => {
+      diskHits.value = []
+      diskTruncated.value = false
+      hasScannedDisk.value = false
+    }
+)
+
+watch(
+    () => [form.search, form.caseSensitive, form.wholeWord, form.regexp],
+    () => {
+      if (open.value) {
+        emit('query-change', { ...form })
+      }
+    }
+)
+
 const activateDialog = async () => {
   if (props.initialText) {
     form.search = props.initialText
+  }
+  if (props.isLargePreview) {
+    showReplace.value = false
   }
   emit('query-change', { ...form })
   await nextTick()
@@ -69,10 +102,32 @@ watch(() => props.triggerKey, async () => {
 
 watch(() => props.activeTabId, async (newTabId) => {
   if (open.value && newTabId) {
+    if (props.isLargePreview) {
+      showReplace.value = false
+    }
     await nextTick()
     emit('query-change', { ...form })
   }
 })
+
+const handleFullFileScan = async () => {
+  if (!props.activeFilePath || !form.search || isScanningDisk.value) return
+  isScanningDisk.value = true
+  try {
+    const res = await searchLargeFile(
+        props.activeFilePath,
+        form.search,
+        props.activeEncoding || 'UTF-8',
+        form.caseSensitive,
+        500
+    )
+    diskHits.value = res.hits
+    diskTruncated.value = res.truncated
+    hasScannedDisk.value = true
+  } finally {
+    isScanningDisk.value = false
+  }
+}
 
 const handleKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Enter') {
@@ -82,17 +137,17 @@ const handleKeydown = (e: KeyboardEvent) => {
   }
 }
 </script>
-
 <template>
   <DraggableDialog
       v-model:open="open"
-      :title="showReplace ? t('topMenu.search.replace') : t('topMenu.search.find')"
-      :width="380"
+      :title="showReplace && !isLargePreview ? t('topMenu.search.replace') : t('topMenu.search.find')"
+      :width="390"
       placement="top-right"
       content-class="p-2.5"
   >
     <div class="flex items-start gap-1.5" @keydown="handleKeydown">
       <button
+          v-if="!isLargePreview"
           type="button"
           class="mt-1 p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           @click="showReplace = !showReplace"
@@ -101,7 +156,7 @@ const handleKeydown = (e: KeyboardEvent) => {
         <ChevronRight v-else class="h-3.5 w-3.5" />
       </button>
 
-      <div class="flex-1 space-y-2">
+      <div class="flex-1 min-w-0 space-y-2">
         <div class="flex items-center gap-1">
           <Input
               ref="searchInputRef"
@@ -113,7 +168,7 @@ const handleKeydown = (e: KeyboardEvent) => {
           <button
               type="button"
               :title="t('topMenu.search.matchCase')"
-              class="h-7 w-7 flex items-center justify-center border text-xs transition-colors"
+              class="h-7 w-7 flex items-center justify-center border text-xs transition-colors shrink-0"
               :class="form.caseSensitive ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'"
               @click="form.caseSensitive = !form.caseSensitive"
           >
@@ -123,7 +178,7 @@ const handleKeydown = (e: KeyboardEvent) => {
           <button
               type="button"
               :title="t('topMenu.search.wholeWord')"
-              class="h-7 w-7 flex items-center justify-center border text-xs transition-colors"
+              class="h-7 w-7 flex items-center justify-center border text-xs transition-colors shrink-0"
               :class="form.wholeWord ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'"
               @click="form.wholeWord = !form.wholeWord"
           >
@@ -133,7 +188,7 @@ const handleKeydown = (e: KeyboardEvent) => {
           <button
               type="button"
               :title="t('topMenu.search.useRegex')"
-              class="h-7 w-7 flex items-center justify-center border text-xs transition-colors"
+              class="h-7 w-7 flex items-center justify-center border text-xs transition-colors shrink-0"
               :class="form.regexp ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-muted'"
               @click="form.regexp = !form.regexp"
           >
@@ -176,7 +231,8 @@ const handleKeydown = (e: KeyboardEvent) => {
           </div>
         </div>
 
-        <div v-if="showReplace" class="flex items-center gap-1 pt-1 border-t border-border/60">
+        <!-- 普通文件替换区 -->
+        <div v-if="showReplace && !isLargePreview" class="flex items-center gap-1 pt-1 border-t border-border/60">
           <Input
               v-model="form.replace"
               :placeholder="t('topMenu.search.replacePlaceholder')"
@@ -202,6 +258,45 @@ const handleKeydown = (e: KeyboardEvent) => {
           >
             <ReplaceAll class="h-3.5 w-3.5" />
           </Button>
+        </div>
+
+        <!-- 大文件全文件磁盘流式扫描 -->
+        <div v-if="isLargePreview" class="pt-1.5 border-t border-border/60 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <Button
+                variant="secondary"
+                size="sm"
+                class="h-6 rounded-none text-[11px] gap-1 px-2"
+                :disabled="!form.search || isScanningDisk"
+                @click="handleFullFileScan"
+            >
+              <Loader2 v-if="isScanningDisk" class="h-3 w-3 animate-spin" />
+              <HardDrive v-else class="h-3 w-3" />
+              <span>{{ isScanningDisk ? t('topMenu.search.scanningDisk') : t('topMenu.search.scanFullFile') }}</span>
+            </Button>
+
+            <span v-if="hasScannedDisk" class="text-[11px] text-muted-foreground">
+              {{ diskTruncated
+                ? t('topMenu.search.diskHitsTruncated', { count: diskHits.length })
+                : t('topMenu.search.diskHitsCount', { count: diskHits.length }) }}
+            </span>
+          </div>
+
+          <div
+              v-if="diskHits.length > 0"
+              class="max-h-44 overflow-y-auto border border-border bg-muted/20 divide-y divide-border/50"
+          >
+            <button
+                v-for="(hit, idx) in diskHits"
+                :key="`${hit.offset}-${idx}`"
+                type="button"
+                @click="emit('jump-large-hit', hit.offset, { ...form })"
+                class="w-full px-2 py-1 text-left text-[11px] hover:bg-accent flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <span class="shrink-0 font-mono text-[10px] text-primary w-11">{{ hit.percent }}%</span>
+              <span class="truncate font-mono text-foreground/90">{{ hit.preview }}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

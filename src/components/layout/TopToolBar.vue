@@ -16,6 +16,7 @@ import { useI18n } from 'vue-i18n'
 defineProps<{
   hasActiveTab: boolean
   hasDirtyTabs: boolean
+  isLargePreview?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -60,7 +61,7 @@ const { t } = useI18n()
           variant="ghost"
           size="icon"
           class="h-7 w-7 rounded-none"
-          :disabled="!hasActiveTab"
+          :disabled="!hasActiveTab || !!isLargePreview"
           :title="`${t('topMenu.file.save')} (Ctrl+S)`"
           @click="emit('save-file')"
       >
@@ -87,7 +88,7 @@ const { t } = useI18n()
           variant="ghost"
           size="icon"
           class="h-7 w-7 rounded-none"
-          :disabled="!hasActiveTab"
+          :disabled="!hasActiveTab || !!isLargePreview"
           :title="`${t('topMenu.edit.undo')} (Ctrl+Z)`"
           @click="emit('undo')"
       >
@@ -98,7 +99,7 @@ const { t } = useI18n()
           variant="ghost"
           size="icon"
           class="h-7 w-7 rounded-none"
-          :disabled="!hasActiveTab"
+          :disabled="!hasActiveTab || !!isLargePreview"
           :title="`${t('topMenu.edit.redo')} (Ctrl+Y)`"
           @click="emit('redo')"
       >
@@ -125,7 +126,7 @@ const { t } = useI18n()
           variant="ghost"
           size="icon"
           class="h-7 w-7 rounded-none"
-          :disabled="!hasActiveTab"
+          :disabled="!hasActiveTab || !!isLargePreview"
           :title="`${t('topMenu.search.replace')} (Ctrl+H)`"
           @click="emit('replace')"
       >

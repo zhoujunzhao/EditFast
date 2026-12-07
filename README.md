@@ -5,6 +5,8 @@
 ## 介绍
 就是一个记事本，简简单单，没啥功能。  
 
+就是想打造一个符合个人使用习惯的一个记事本工具。
+
 坚持绿色，一个可执行文件走天下。  
 
 ## 开发
@@ -21,8 +23,6 @@
 `bun run tauri build`
 
 ### 只为 Windows 打包，且不生成安装包
-`bun run tauri build --target x86_64-pc-windows-msvc --no-bundle`  
- 或  
 `bun run build-win`
 
 ### 修改版本号

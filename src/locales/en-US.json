@@ -41,7 +41,12 @@
       "replaceOne": "Replace",
       "replaceAll": "Replace All",
       "matchCount": "{current} of {total}",
-      "noMatch": "No results"
+      "noMatch": "No results",
+      "scanFullFile": "Scan Full File",
+      "scanningDisk": "Scanning disk...",
+      "diskHitsCount": "{count} matches in file",
+      "diskHitsTruncated": "Showing first {count} matches"
+
     },
     "code": {  "self": "Encoding"  },
     "syntax": { "self": "Language" },
@@ -119,7 +124,13 @@
     "unpinTab": "Unpin Tab",
     "pinnedTip": "Pinned",
     "copyFullPath": "Copy Full Path",
-    "copyFullPathSuccess": "Full path copied to clipboard"
+    "copyFullPathSuccess": "Full path copied to clipboard",
+    "largePreviewBanner": "Large File Read-Only Preview ({start} - {end} / Total {total})",
+    "jumpPercent": "Jump",
+    "firstChunk": "First",
+    "prevChunk": "Prev",
+    "nextChunk": "Next",
+    "lastChunk": "Last"
   },
   "dialog": {
     "unsavedTitle": "Unsaved Changes",

@@ -41,7 +41,12 @@
       "replaceOne": "替换",
       "replaceAll": "全部替换",
       "matchCount": "第 {current} / {total} 项",
-      "noMatch": "无匹配项"
+      "noMatch": "无匹配项",
+      "scanFullFile": "扫描整个大文件",
+      "scanningDisk": "正在流式扫描...",
+      "diskHitsCount": "全文件共找到 {count} 处",
+      "diskHitsTruncated": "已显示前 {count} 处匹配"
+
     },
     "code": { "self": "编码" },
     "syntax": { "self": "语言" },
@@ -119,7 +124,13 @@
     "unpinTab": "取消固定",
     "pinnedTip": "已固定",
     "copyFullPath": "复制完整路径",
-    "copyFullPathSuccess": "完整路径已复制到剪切板"
+    "copyFullPathSuccess": "完整路径已复制到剪切板",
+    "largePreviewBanner": "大文件只读分页预览（当前区间：{start} - {end} / 总计 {total}）",
+    "jumpPercent": "跳转进度",
+    "firstChunk": "第一页",
+    "prevChunk": "上一页",
+    "nextChunk": "下一页",
+    "lastChunk": "最后一页"
   },
   "dialog": {
     "unsavedTitle": "未保存的更改",
