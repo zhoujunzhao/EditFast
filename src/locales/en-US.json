@@ -95,7 +95,22 @@
       "version": "Version",
       "author": "Author",
       "website": "Website",
-      "close": "Close"
+      "close": "Close",
+      "checkUpdate": "Check for Updates...",
+      "checkUpdateTitle": "Software Update",
+      "checkingUpdate": "Checking GitHub for updates...",
+      "newVersionFound": "New Version Available: {version}",
+      "currentVersionLabel": "Current version: {version}",
+      "releaseNotes": "Release Notes",
+      "noReleaseNotes": "No release notes provided.",
+      "mirrorLabel": "Download Mirror Prefix (Optional, e.g. https://ghfast.top)",
+      "mirrorPlaceholder": "Leave blank to download directly from GitHub",
+      "downloadingUpdate": "Downloading update, app will restart automatically...",
+      "updateNow": "Update & Restart",
+      "upToDate": "You're up to date!",
+      "recheck": "Check Again",
+      "retryCheck": "Retry",
+      "openReleasePage": "Open Releases Page"
     }
   },
   "window": {

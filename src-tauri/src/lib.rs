@@ -29,6 +29,29 @@ pub struct LargeSearchResult {
     pub truncated: bool,
 }
 
+#[derive(serde::Serialize)]
+pub struct UpdateCheckResult {
+    pub has_update: bool,
+    pub current_version: String,
+    pub latest_version: String,
+    pub release_notes: String,
+    pub download_url: String,
+    pub html_url: String,
+}
+
+fn parse_version_tuple(v: &str) -> (u32, u32, u32) {
+    let clean = v.trim().trim_start_matches(['v', 'V']);
+    let parts: Vec<u32> = clean
+        .split('.')
+        .map(|s| s.split('-').next().unwrap_or("0").parse::<u32>().unwrap_or(0))
+        .collect();
+    (
+        *parts.first().unwrap_or(&0),
+        *parts.get(1).unwrap_or(&0),
+        *parts.get(2).unwrap_or(&0),
+    )
+}
+
 fn encode_search_needle(query: &str, encoding: &str, case_sensitive: bool) -> Vec<u8> {
     let text = if case_sensitive {
         query.to_string()
@@ -65,6 +88,133 @@ fn decode_preview_snippet(bytes: &[u8], encoding: &str) -> String {
         .replace('\n', " ↵ ")
         .trim()
         .to_string()
+}
+
+#[tauri::command]
+async fn check_github_update() -> Result<UpdateCheckResult, String> {
+    let current_version = env!("CARGO_PKG_VERSION").to_string();
+    let api_url = "https://api.github.com/repos/zhoujunzhao/EditFast/releases/latest";
+
+    let client = reqwest::Client::builder()
+        .user_agent("EditFast-Updater")
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let resp = client
+        .get(api_url)
+        .send()
+        .await
+        .map_err(|e| format!("网络请求失败: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("GitHub API 返回状态异常: {}", resp.status()));
+    }
+
+    let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let tag_name = json["tag_name"].as_str().unwrap_or("").to_string();
+    let latest_version = tag_name.trim_start_matches(['v', 'V']).to_string();
+    let release_notes = json["body"].as_str().unwrap_or("").to_string();
+    let html_url = json["html_url"]
+        .as_str()
+        .unwrap_or("https://github.com")
+        .to_string();
+
+    // 优先查找 Release 附件中的 .exe 单文件直链
+    let mut download_url = String::new();
+    if let Some(assets) = json["assets"].as_array() {
+        for asset in assets {
+            let name = asset["name"].as_str().unwrap_or("").to_lowercase();
+            if name.ends_with(".exe") {
+                download_url = asset["browser_download_url"].as_str().unwrap_or("").to_string();
+                break;
+            }
+        }
+    }
+
+    let has_update = !latest_version.is_empty()
+        && parse_version_tuple(&latest_version) > parse_version_tuple(&current_version);
+
+    Ok(UpdateCheckResult {
+        has_update,
+        current_version,
+        latest_version,
+        release_notes,
+        download_url,
+        html_url,
+    })
+}
+
+#[tauri::command]
+async fn download_and_install_update(
+    app: tauri::AppHandle,
+    download_url: String,
+) -> Result<(), String> {
+    use futures_util::StreamExt;
+    use std::io::Write;
+    use tauri::Emitter;
+
+    if download_url.is_empty() {
+        return Err("未找到可用的更新包下载地址".to_string());
+    }
+
+    let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let update_tmp_path = current_exe.with_extension("exe.update");
+    let backup_old_path = current_exe.with_extension("exe.old");
+
+    let client = reqwest::Client::builder()
+        .user_agent("EditFast-Updater")
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let resp = client
+        .get(&download_url)
+        .send()
+        .await
+        .map_err(|e| format!("下载请求失败: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("下载失败，HTTP 状态码: {}", resp.status()));
+    }
+
+    let total_size = resp.content_length().unwrap_or(0);
+    let mut file = std::fs::File::create(&update_tmp_path).map_err(|e| e.to_string())?;
+    let mut stream = resp.bytes_stream();
+    let mut downloaded: u64 = 0;
+    let mut last_percent: u64 = 0;
+
+    while let Some(chunk) = stream.next().await {
+        let data = chunk.map_err(|e| format!("读取数据流失败: {}", e))?;
+        file.write_all(&data).map_err(|e| e.to_string())?;
+        downloaded += data.len() as u64;
+
+        if total_size > 0 {
+            let percent = (downloaded * 100) / total_size;
+            if percent != last_percent {
+                last_percent = percent;
+                let _ = app.emit("update-download-progress", percent);
+            }
+        }
+    }
+    file.flush().map_err(|e| e.to_string())?;
+    drop(file);
+
+    // Windows 原地热替换：旧 exe 改名为 .old，新 exe 改名为原名，然后拉起新进程
+    if backup_old_path.exists() {
+        let _ = std::fs::remove_file(&backup_old_path);
+    }
+    std::fs::rename(&current_exe, &backup_old_path)
+        .map_err(|e| format!("重命名旧程序失败: {}", e))?;
+
+    if let Err(e) = std::fs::rename(&update_tmp_path, &current_exe) {
+        // 若替换失败则回滚旧程序
+        let _ = std::fs::rename(&backup_old_path, &current_exe);
+        return Err(format!("替换新程序失败: {}", e));
+    }
+
+    let _ = std::process::Command::new(&current_exe).spawn();
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]
@@ -485,6 +635,15 @@ fn read_file_chunk(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+
+    // 启动时清理上次更新残留的旧版本备份文件
+    if let Ok(exe) = std::env::current_exe() {
+        let old_exe = exe.with_extension("exe.old");
+        if old_exe.exists() {
+            let _ = std::fs::remove_file(old_exe);
+        }
+    }
+
     let initial_files = extract_valid_files(std::env::args().skip(1));
 
     #[allow(unused_mut)]
@@ -558,7 +717,9 @@ pub fn run() {
             toggle_windows_context_menu,
             write_file_with_encoding,
             read_file_chunk,
-            search_large_file
+            search_large_file,
+            check_github_update,
+            download_and_install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

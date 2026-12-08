@@ -12,6 +12,9 @@ import SettingsDialog from '@/components/layout/SettingsDialog.vue'
 import type { SearchOptions } from '@/components/layout/CodeEditor.vue'
 import CodecDialog from '@/components/layout/CodecDialog.vue'
 import { useWindowLifecycle } from '@/composables/useWindowLifecycle'
+import { invoke } from '@tauri-apps/api/core'
+import UpdateDialog, { type UpdateCheckResult } from '@/components/layout/UpdateDialog.vue'
+
 
 const codecOpen = ref(false)
 const codecMode = ref<'base64' | 'url'>('base64')
@@ -30,6 +33,15 @@ const searchMatchStat = ref({ current: 0, total: 0 })
 
 const activeTabInfo = computed(() => middleEditRef.value?.currentTab ?? null)
 const isEditableTab = computed(() => Boolean(activeTabInfo.value && !activeTabInfo.value.isLargePreview))
+
+const updateOpen = ref(false)
+const silentUpdateResult = ref<UpdateCheckResult | null>(null)
+let silentUpdateTimer: ReturnType<typeof setTimeout> | null = null
+
+const openManualUpdateDialog = () => {
+  silentUpdateResult.value = null
+  updateOpen.value = true
+}
 
 const { isDraggingOver } = useWindowLifecycle({
   onSaveWindowState: (state) => middleEditRef.value?.setWindowState(state),
@@ -126,8 +138,24 @@ const handleJumpLargeHit = async (offset: number, opts: SearchOptions) => {
   searchMatchStat.value = middleEditRef.value?.execFindNext(opts) || { current: 0, total: 0 }
 }
 
-onMounted(() => window.addEventListener('keydown', handleKeydown, true))
-onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown, true)
+  silentUpdateTimer = setTimeout(async () => {
+    try {
+      const res = await invoke<UpdateCheckResult>('check_github_update')
+      if (res?.has_update) {
+        silentUpdateResult.value = res
+        updateOpen.value = true
+      }
+    } catch {
+    }
+  }, 3000)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown, true)
+  if (silentUpdateTimer) clearTimeout(silentUpdateTimer)
+})
 </script>
 
 <template>
@@ -153,6 +181,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
           @find="openFindDialog(false)"
           @replace="openFindDialog(true)"
           @open-about="aboutOpen = true"
+          @check-update="openManualUpdateDialog"
           @open-codec="openCodecDialog"
           :current-language="activeTabInfo?.language || 'plaintext'"
           @change-language="(lang) => middleEditRef?.setActiveLanguage(lang)"
@@ -213,6 +242,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
 
 
     <codec-dialog v-model:open="codecOpen" v-model:mode="codecMode" :initial-text="codecInitialText" />
+    <update-dialog
+        v-model:open="updateOpen"
+        :silent-result="silentUpdateResult"
+        :before-restart="() => middleEditRef?.flushAllCaches()"
+    />
     <about-dialog v-model:open="aboutOpen" />
     <settings-dialog v-model:open="settingsOpen" @change="middleEditRef?.syncSession()" />
   </div>

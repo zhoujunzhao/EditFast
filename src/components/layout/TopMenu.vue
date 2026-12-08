@@ -7,7 +7,7 @@ import {
   RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, Search, Replace,
   Braces, Minimize2, Binary, Link2, Languages, LogOut,
   CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
-  Rows3, CopyPlus, Trash2
+  Rows3, CopyPlus, Trash2, RefreshCw
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -47,6 +47,7 @@ const emit = defineEmits<{
   (e: 'find'): void
   (e: 'replace'): void
   (e: 'open-about'): void
+  (e: 'check-update'): void
   (e: 'change-language', lang: EditorLanguage): void
   (e: 'open-settings'): void
   (e: 'transform-case', mode: CaseTransformMode): void
@@ -268,6 +269,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
               </MenubarRadioGroup>
             </MenubarSubContent>
           </MenubarSub>
+
           <MenubarSeparator />
 
           <MenubarItem @click="emit('open-settings')">
@@ -279,6 +281,12 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.about.self') }}</MenubarTrigger>
         <MenubarContent>
+          <MenubarItem @click="emit('check-update')">
+            <RefreshCw /> {{ t('topMenu.about.checkUpdate') }}
+          </MenubarItem>
+
+          <MenubarSeparator />
+
           <MenubarItem @click="emit('open-about')">
             <InfoIcon /> {{ t('topMenu.about.title') }}
           </MenubarItem>

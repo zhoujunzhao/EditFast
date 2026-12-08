@@ -95,7 +95,22 @@
       "version": "版本",
       "author": "作者",
       "website": "官网",
-      "close": "关闭"
+      "close": "关闭",
+      "checkUpdate": "检查更新...",
+      "checkUpdateTitle": "软件更新",
+      "checkingUpdate": "正在从 GitHub 检查最新版本...",
+      "newVersionFound": "发现新版本 {version}",
+      "currentVersionLabel": "当前版本：{version}",
+      "releaseNotes": "更新日志",
+      "noReleaseNotes": "暂无更新说明",
+      "mirrorLabel": "下载加速前缀（可选，国内访问缓慢时可填如 https://ghfast.top ）",
+      "mirrorPlaceholder": "留空则直接从 GitHub 官方下载",
+      "downloadingUpdate": "正在下载更新包，完成后将自动重启...",
+      "updateNow": "立即更新并重启",
+      "upToDate": "当前已是最新版本",
+      "recheck": "重新检查",
+      "retryCheck": "重试",
+      "openReleasePage": "前往 Release 页面"
     }
   },
   "window": {
