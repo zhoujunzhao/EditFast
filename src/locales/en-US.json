@@ -145,7 +145,8 @@
     "firstChunk": "First",
     "prevChunk": "Prev",
     "nextChunk": "Next",
-    "lastChunk": "Last"
+    "lastChunk": "Last",
+    "compareWithActive": "Compare with Active Tab"
   },
   "dialog": {
     "unsavedTitle": "Unsaved Changes",
@@ -177,5 +178,19 @@
     "replace": "Replace",
     "replace all": "Replace all",
     "close": "Close"
+  },
+  "compare": {
+    "toggleTip": "Split Compare / Sync Scroll",
+    "leftDoc": "Left",
+    "rightDoc": "Right",
+    "swap": "Swap Sides",
+    "diffCount": "{count} diffs",
+    "noDiff": "Identical",
+    "prevDiff": "Previous Difference",
+    "nextDiff": "Next Difference",
+    "diffHighlight": "Diff Highlight",
+    "syncScroll": "Sync Scroll",
+    "exitCompare": "Exit Compare"
   }
+
 }

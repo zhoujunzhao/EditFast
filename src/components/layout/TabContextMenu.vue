@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Pin, PinOff, Copy, Check } from '@lucide/vue'
+import { Pin, PinOff, Copy, Check, GitCompare } from '@lucide/vue'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import {
   ContextMenuContent,
@@ -14,6 +14,7 @@ const props = defineProps<{
   tab: TabItem
   index: number
   tabs: TabItem[]
+  activeTabId: string
 }>()
 
 const emit = defineEmits<{
@@ -22,6 +23,7 @@ const emit = defineEmits<{
   (e: 'close-right', id: string): void
   (e: 'close-all'): void
   (e: 'toggle-pin', id: string): void
+  (e: 'compare-with-active', id: string): void
 }>()
 
 const { t } = useI18n()
@@ -80,6 +82,15 @@ onUnmounted(() => {
       <PinOff v-if="tab.pinned" class="h-3.5 w-3.5" />
       <Pin v-else class="h-3.5 w-3.5" />
       <span>{{ tab.pinned ? t('tabs.unpinTab') : t('tabs.pinTab') }}</span>
+    </ContextMenuItem>
+    <ContextMenuSeparator />
+    <ContextMenuItem
+        class="rounded-none text-xs"
+        :disabled="!activeTabId || tab.id === activeTabId"
+        @click="emit('compare-with-active', tab.id)"
+    >
+      <GitCompare class="h-3.5 w-3.5" />
+      <span>{{ t('tabs.compareWithActive') }}</span>
     </ContextMenuItem>
     <ContextMenuSeparator />
     <ContextMenuItem class="rounded-none text-xs" :disabled="!tab.filePath" @click="copyTabFilePath">

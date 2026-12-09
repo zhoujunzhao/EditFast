@@ -7,7 +7,7 @@ import {
   RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, Search, Replace,
   Braces, Minimize2, Binary, Link2, Languages, LogOut,
   CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
-  Rows3, CopyPlus, Trash2, RefreshCw
+  Rows3, CopyPlus, Trash2, RefreshCw, Columns2
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -27,6 +27,7 @@ defineProps<{
   hasActiveTab: boolean
   currentLanguage: EditorLanguage
   isLargePreview?: boolean
+  isCompareMode?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -53,6 +54,7 @@ const emit = defineEmits<{
   (e: 'transform-case', mode: CaseTransformMode): void
   (e: 'duplicate-lines'): void
   (e: 'delete-lines'): void
+  (e: 'toggle-compare'): void
 }>()
 
 const { t, locale } = useI18n()
@@ -242,6 +244,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
           <MenubarItem @click="emit('open-codec', 'url')">
             <Link2 />{{ t('topMenu.tools.urlTool') }}
           </MenubarItem>
+          <MenubarItem :disabled="!hasActiveTab" @click="emit('toggle-compare')"><Columns2 /> {{ t('compare.toggleTip') }}</MenubarItem>
         </MenubarContent>
       </MenubarMenu>
 

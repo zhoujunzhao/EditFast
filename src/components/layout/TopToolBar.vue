@@ -7,7 +7,8 @@ import {
   Undo2,
   Redo2,
   Search,
-  Replace
+  Replace,
+  Columns2
 } from '@lucide/vue'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ defineProps<{
   hasActiveTab: boolean
   hasDirtyTabs: boolean
   isLargePreview?: boolean
+  isCompareMode?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -28,6 +30,7 @@ const emit = defineEmits<{
   (e: 'redo'): void
   (e: 'find'): void
   (e: 'replace'): void
+  (e: 'toggle-compare'): void
 }>()
 
 const { t } = useI18n()
@@ -133,5 +136,20 @@ const { t } = useI18n()
         <Replace class="h-4 w-4" />
       </Button>
     </ButtonGroup>
+
+    <div class="h-4 w-px bg-border" />
+    <Button
+        variant="ghost"
+        size="icon"
+        class="h-7 w-7 rounded-none"
+        :class="isCompareMode ? 'bg-primary/15 text-primary' : ''"
+        :disabled="!hasActiveTab"
+        :title="t('compare.toggleTip')"
+        @click="emit('toggle-compare')"
+    >
+      <Columns2 class="h-4 w-4" />
+    </Button>
+
+
   </div>
 </template>

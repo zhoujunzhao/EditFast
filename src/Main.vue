@@ -189,6 +189,8 @@ onUnmounted(() => {
           @transform-case="(mode) => middleEditRef?.transformActiveCase(mode)"
           @duplicate-lines="middleEditRef?.duplicateActiveLines()"
           @delete-lines="middleEditRef?.deleteActiveLines()"
+          :is-compare-mode="!!middleEditRef?.isCompareMode"
+          @toggle-compare="middleEditRef?.toggleCompareMode()"
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"
@@ -202,6 +204,8 @@ onUnmounted(() => {
           @redo="middleEditRef?.redoActive()"
           @find="openFindDialog(false)"
           @replace="openFindDialog(true)"
+          :is-compare-mode="!!middleEditRef?.isCompareMode"
+          @toggle-compare="middleEditRef?.toggleCompareMode()"
       />
     </header>
 

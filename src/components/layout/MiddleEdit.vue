@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, watch } from 'vue'
+import { ref, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Plus, X, ArrowUpDown, Loader2, Pin,
@@ -12,6 +12,7 @@ import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { useEditorTabs } from '@/composables/useEditorTabs'
 import { useTabDragSort } from '@/composables/useTabDragSort'
 import type { CaseTransformMode } from '@/utils/textTools'
+import CompareView from '@/components/layout/CompareView.vue'
 
 const MIN_TAB_WIDTH = 60
 const MAX_TAB_WIDTH = 120
@@ -26,6 +27,23 @@ const {
 } = useEditorTabs()
 
 const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = useTabDragSort(moveTab)
+
+const isCompareMode = ref(false)
+const compareRightTabId = ref('')
+
+const toggleCompareMode = () => {
+  if (tabs.value.length === 0) return
+  if (!isCompareMode.value) {
+    compareRightTabId.value = ''
+  }
+  isCompareMode.value = !isCompareMode.value
+}
+
+const openCompareWithTab = (targetId: string) => {
+  if (!activeTab.value || targetId === activeTab.value) return
+  compareRightTabId.value = targetId
+  isCompareMode.value = true
+}
 
 const editorRefs = new Map<string, InstanceType<typeof CodeEditor>>()
 
@@ -104,7 +122,8 @@ defineExpose({
   setActiveEncoding, flushAllCaches, handleDroppedPaths, formatActiveJson, minifyActiveJson,
   setWindowState, setActiveLanguage, syncSession,
   transformActiveCase, duplicateActiveLines, deleteActiveLines,
-  jumpToLargeFileOffset
+  jumpToLargeFileOffset,
+  isCompareMode,toggleCompareMode
 })
 
 const focusActiveEditor = async () => {
@@ -150,6 +169,7 @@ watch(activeTab, () => {
                   :value="tab.id"
                   :data-tab-index="index"
                   :title="tab.pinned ? `${tab.title} (${t('tabs.pinnedTip')})` : tab.title"
+                  @mousedown.right.prevent
                   @pointerdown="handleTabPointerDown(index, $event)"
                   @click="focusActiveEditor"
                   :class="[
@@ -181,11 +201,13 @@ watch(activeTab, () => {
                 :tab="tab"
                 :index="index"
                 :tabs="tabs"
+                :active-tab-id="activeTab"
                 @close-current="removeTab"
                 @close-others="closeOtherTabs"
                 @close-right="closeRightTabs"
                 @close-all="closeAllTabs"
                 @toggle-pin="togglePinTab"
+                @compare-with-active="openCompareWithTab"
             />
           </ContextMenu>
         </TabsList>
@@ -207,7 +229,16 @@ watch(activeTab, () => {
       </div>
 
       <div class="flex-1 flex flex-col min-h-0 w-full relative overflow-hidden">
-        <template v-for="tab in tabs" :key="tab.id">
+        <CompareView
+            v-if="isCompareMode && tabs.length > 0"
+            :tabs="tabs"
+            :initial-left-id="activeTab"
+            :initial-right-id="compareRightTabId"
+            @update-tab="handleContentChange"
+            @close="isCompareMode = false"
+        />
+
+        <template v-else v-for="tab in tabs" :key="tab.id">
           <TabsContent
               v-if="activeTab === tab.id"
               :value="tab.id"

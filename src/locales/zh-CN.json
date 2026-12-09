@@ -145,7 +145,8 @@
     "firstChunk": "第一页",
     "prevChunk": "上一页",
     "nextChunk": "下一页",
-    "lastChunk": "最后一页"
+    "lastChunk": "最后一页",
+    "compareWithActive": "与当前标签对比"
   },
   "dialog": {
     "unsavedTitle": "未保存的更改",
@@ -177,5 +178,18 @@
     "replace": "替换",
     "replace all": "全部替换",
     "close": "关闭"
+  },
+  "compare": {
+    "toggleTip": "双视图对比 / 同步滚动",
+    "leftDoc": "左侧文档",
+    "rightDoc": "右侧文档",
+    "swap": "左右交换",
+    "diffCount": "{count} 处差异",
+    "noDiff": "内容完全一致",
+    "prevDiff": "上一个差异",
+    "nextDiff": "下一个差异",
+    "diffHighlight": "差异高亮",
+    "syncScroll": "同步滚动",
+    "exitCompare": "退出对比"
   }
 }
