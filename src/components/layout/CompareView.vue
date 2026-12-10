@@ -87,8 +87,8 @@ const buildBaseExtensions = (tab: TabItem | null, onDocChange?: (val: string) =>
     ...(appSettings.theme === 'dark' ? [oneDark] : []),
     ...(!isLarge && appSettings.showWhitespace ? [highlightWhitespace()] : []),
     EditorView.theme({
-      '&': { height: '100%', fontSize: `${appSettings.fontSize}px` },
-      '.cm-scroller': { overflow: 'auto', fontFamily: appSettings.fontFamily },
+      '&': { height: '100%', maxHeight: '100%', fontSize: `${appSettings.fontSize}px` },
+      '.cm-scroller': { height: '100%', overflow: 'auto', fontFamily: appSettings.fontFamily },
       '.cm-gutters': {
         backgroundColor: 'var(--background)',
         color: 'var(--muted-foreground)',
@@ -331,6 +331,10 @@ onBeforeUnmount(() => destroyViews())
     </div>
 
     <!-- 双视图编辑器容器 -->
-    <div ref="containerRef" class="flex-1 min-h-0 w-full overflow-hidden select-text [&_.cm-mergeView]:h-full [&_.cm-mergeViewEditors]:h-full" />
+    <div
+        ref="containerRef"
+        class="flex-1 min-h-0 w-full overflow-hidden select-text [&_.cm-mergeView]:h-full [&_.cm-mergeView]:min-h-0 [&_.cm-mergeViewEditors]:h-full [&_.cm-mergeViewEditors]:min-h-0 [&_.cm-mergeViewEditor]:h-full [&_.cm-mergeViewEditor]:min-h-0 [&_.cm-editor]:h-full [&_.cm-editor]:min-h-0"
+    />
+
   </div>
 </template>
