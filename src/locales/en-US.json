@@ -123,7 +123,7 @@
     "close": "Close"
   },
   "tabs": {
-    "untitled": "Untitled-{num}.txt",
+    "untitled": "Untitled-{num}",
     "newTab": "New Tab",
     "closeTab": "Close Tab",
     "dockBottom": "Bottom",

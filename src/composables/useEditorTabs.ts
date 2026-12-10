@@ -26,7 +26,7 @@ export function useEditorTabs() {
   const getNextUntitledTitle = () => {
     let maxExisting = 0
     for (const tab of tabs.value) {
-      const match = tab.title.match(/^(?:未命名|Untitled)-(\d+)\.txt$/i)
+      const match = tab.title.match(/^(?:未命名|Untitled)-(\d+)(?:\.txt)?$/i)
       if (match && match[1]) {
         const num = Number(match[1])
         if (!Number.isNaN(num) && num > maxExisting) {

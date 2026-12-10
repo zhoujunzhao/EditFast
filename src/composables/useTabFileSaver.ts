@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { basename } from '@tauri-apps/api/path'
+import { basename, dirname, join } from '@tauri-apps/api/path'
 import { exists } from '@tauri-apps/plugin-fs'
 import { message, save } from '@tauri-apps/plugin-dialog'
 import {
@@ -15,7 +15,7 @@ import {
 } from '@/utils/tabCache'
 
 import type { FileWatcherManager } from '@/utils/fileWatcher'
-import {detectLanguageByFileName} from "@/utils/languageHelper";
+import { detectLanguageByFileName, detectExtensionByContent } from '@/utils/languageHelper'
 
 export function useTabFileSaver(
   tabs: Ref<TabItem[]>,
@@ -36,6 +36,24 @@ export function useTabFileSaver(
       .join('')
   }
 
+  const appendDefaultExtensionIfMissing = async (
+    filePath: string,
+    content: string
+  ): Promise<string> => {
+    const fileName = await basename(filePath)
+    if (!fileName.includes('.')) {
+      const ext = detectExtensionByContent(content)
+      const dir = await dirname(filePath)
+      return await join(dir, `${fileName}${ext}`)
+    }
+    return filePath
+  }
+
+  const normalizeLineEndings = (text: string, ending?: 'CRLF' | 'LF'): string => {
+    const lf = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+    return ending === 'CRLF' ? lf.replace(/\n/g, '\r\n') : lf
+  }
+
   const saveTab = async (tab: TabItem): Promise<boolean> => {
     if (tab.isLargePreview) return false
 
@@ -45,7 +63,7 @@ export function useTabFileSaver(
     if (!targetPath) {
       const chosen = await save({ defaultPath: tab.title })
       if (!chosen) return false
-      targetPath = chosen
+      targetPath = await appendDefaultExtensionIfMissing(chosen, tab.content)
     }
 
     watcher.markSelfSaving(targetPath)
@@ -81,17 +99,19 @@ export function useTabFileSaver(
     const chosen = await save({ defaultPath: currentTab.value.filePath || currentTab.value.title })
     if (!chosen) return
 
-    watcher.markSelfSaving(chosen)
+    const finalPath = await appendDefaultExtensionIfMissing(chosen, currentTab.value.content)
+
+    watcher.markSelfSaving(finalPath)
     const contentToWrite = normalizeLineEndings(currentTab.value.content, currentTab.value.lineEnding)
-    await writeFileWithEncoding(chosen, contentToWrite, currentTab.value.encoding)
+    await writeFileWithEncoding(finalPath, contentToWrite, currentTab.value.encoding)
 
     if (normalizeEncodingLabel(currentTab.value.encoding) === 'ASCII') {
       currentTab.value.content = toAsciiText(currentTab.value.content)
     }
 
-    const fp = await getFileFingerprint(chosen)
-    currentTab.value.filePath = chosen
-    currentTab.value.title = await basename(chosen)
+    const fp = await getFileFingerprint(finalPath)
+    currentTab.value.filePath = finalPath
+    currentTab.value.title = await basename(finalPath)
     currentTab.value.language = detectLanguageByFileName(currentTab.value.title)
     currentTab.value.isDirty = false
     currentTab.value.lastModified = fp?.mtime ?? null
@@ -194,11 +214,6 @@ export function useTabFileSaver(
     }
   }
 
-  const normalizeLineEndings = (text: string, ending?: 'CRLF' | 'LF'): string => {
-    const lf = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-    return ending === 'CRLF' ? lf.replace(/\n/g, '\r\n') : lf
-  }
-
   const changeTabLineEnding = async (targetEnding: 'CRLF' | 'LF') => {
     const tab = currentTab.value
     if (!tab || tab.isLargePreview) return
@@ -210,7 +225,6 @@ export function useTabFileSaver(
     tab.isDirty = true
     await deps.cacheTabImmediately(tab, true)
   }
-
 
   return {
     saveTab,
