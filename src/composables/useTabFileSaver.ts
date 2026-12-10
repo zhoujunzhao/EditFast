@@ -49,7 +49,8 @@ export function useTabFileSaver(
     }
 
     watcher.markSelfSaving(targetPath)
-    await writeFileWithEncoding(targetPath, tab.content, tab.encoding)
+    const contentToWrite = normalizeLineEndings(tab.content, tab.lineEnding)
+    await writeFileWithEncoding(targetPath, contentToWrite, tab.encoding)
 
     if (normalizeEncodingLabel(tab.encoding) === 'ASCII') {
       tab.content = toAsciiText(tab.content)
@@ -81,7 +82,8 @@ export function useTabFileSaver(
     if (!chosen) return
 
     watcher.markSelfSaving(chosen)
-    await writeFileWithEncoding(chosen, currentTab.value.content, currentTab.value.encoding)
+    const contentToWrite = normalizeLineEndings(currentTab.value.content, currentTab.value.lineEnding)
+    await writeFileWithEncoding(chosen, contentToWrite, currentTab.value.encoding)
 
     if (normalizeEncodingLabel(currentTab.value.encoding) === 'ASCII') {
       currentTab.value.content = toAsciiText(currentTab.value.content)
@@ -192,12 +194,31 @@ export function useTabFileSaver(
     }
   }
 
+  const normalizeLineEndings = (text: string, ending?: 'CRLF' | 'LF'): string => {
+    const lf = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+    return ending === 'CRLF' ? lf.replace(/\n/g, '\r\n') : lf
+  }
+
+  const changeTabLineEnding = async (targetEnding: 'CRLF' | 'LF') => {
+    const tab = currentTab.value
+    if (!tab || tab.isLargePreview) return
+    const current = tab.lineEnding || (tab.content.includes('\r\n') ? 'CRLF' : 'LF')
+    if (current === targetEnding) return
+
+    tab.lineEnding = targetEnding
+    tab.content = normalizeLineEndings(tab.content, targetEnding)
+    tab.isDirty = true
+    await deps.cacheTabImmediately(tab, true)
+  }
+
+
   return {
     saveTab,
     saveActiveFile,
     saveActiveFileAs,
     saveAllFiles,
     changeTabEncoding,
+    changeTabLineEnding,
     formatActiveJson: () => transformJson(true),
     minifyActiveJson: () => transformJson(false)
   }

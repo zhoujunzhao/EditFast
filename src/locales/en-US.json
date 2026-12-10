@@ -25,7 +25,9 @@
       "sentenceCase": "Sentence case",
       "lineOps": "Line Operations",
       "duplicateLine": "Duplicate Line",
-      "deleteLine": "Delete Line"
+      "deleteLine": "Delete Line",
+      "showWhitespace": "Show Whitespace & Line Endings"
+
     },
     "search": {
       "self": "Search",
@@ -45,8 +47,9 @@
       "scanFullFile": "Scan Full File",
       "scanningDisk": "Scanning disk...",
       "diskHitsCount": "{count} matches in file",
-      "diskHitsTruncated": "Showing first {count} matches"
-
+      "diskHitsTruncated": "Showing first {count} matches",
+      "findAllBtn": "Find All",
+      "findAllInDoc": "List all matching lines in current document"
     },
     "code": {  "self": "Encoding"  },
     "syntax": { "self": "Language" },
@@ -164,7 +167,8 @@
     "dirtyCached": "Unsaved changes (Auto-cached)",
     "saved": "Saved",
     "ready": "Ready",
-    "chars": "Characters"
+    "chars": "Characters",
+    "toggleLineEndingTip": "Click to switch line ending format (CRLF / LF)"
   },
   "cm": {
     "Find": "Find",

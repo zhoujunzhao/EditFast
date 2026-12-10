@@ -47,6 +47,7 @@ export interface TabItem {
   chunkOffset?: number
   chunkNextOffset?: number
   chunkHistory?: number[]
+  lineEnding?: 'CRLF' | 'LF'
 }
 
 export interface WindowState {
@@ -60,6 +61,7 @@ export interface AppSettings {
   fontFamily: string
   fontSize: number
   wordWrap: boolean
+  showWhitespace?: boolean
 }
 
 export interface SessionData {
@@ -187,6 +189,7 @@ export async function loadSessionFromTemp(): Promise<{
             fileSize: currentFp.size,
             encoding: normalizeEncodingLabel(chunk.encoding),
             language: 'plaintext',
+            lineEnding: chunk.content.includes('\r\n') ? 'CRLF' : 'LF',
             content: chunk.content,
             isLoading: false,
             loadProgress: 100,
@@ -231,6 +234,7 @@ export async function loadSessionFromTemp(): Promise<{
         fileSize,
         encoding: savedEncoding,
         language: meta.language || detectLanguageByFileName(meta.title),
+        lineEnding: meta.lineEnding || (content.includes('\r\n') ? 'CRLF' : 'LF'),
         content,
         isLoading: false,
         loadProgress: 100

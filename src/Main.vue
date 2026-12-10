@@ -9,12 +9,13 @@ import StatusBar from '@/components/layout/StatusBar.vue'
 import AboutDialog from '@/components/layout/AboutDialog.vue'
 import FindReplaceDialog from '@/components/layout/FindReplaceDialog.vue'
 import SettingsDialog from '@/components/layout/SettingsDialog.vue'
-import type { SearchOptions } from '@/components/layout/CodeEditor.vue'
+import type { SearchOptions, MatchLineItem } from '@/components/layout/CodeEditor.vue'
 import CodecDialog from '@/components/layout/CodecDialog.vue'
 import { useWindowLifecycle } from '@/composables/useWindowLifecycle'
 import { invoke } from '@tauri-apps/api/core'
 import UpdateDialog, { type UpdateCheckResult } from '@/components/layout/UpdateDialog.vue'
 
+const matchListResult = ref<{ items: MatchLineItem[]; truncated: boolean }>({ items: [], truncated: false })
 
 const codecOpen = ref(false)
 const codecMode = ref<'base64' | 'url'>('base64')
@@ -41,6 +42,15 @@ let silentUpdateTimer: ReturnType<typeof setTimeout> | null = null
 const openManualUpdateDialog = () => {
   silentUpdateResult.value = null
   updateOpen.value = true
+}
+
+const handleListAllMatches = (opts: SearchOptions) => {
+  matchListResult.value = middleEditRef.value?.collectAllMatches(opts) || { items: [], truncated: false }
+}
+
+const handleJumpMatchRange = (from: number, to: number, opts: SearchOptions) => {
+  middleEditRef.value?.jumpToMatchRange(from, to)
+  searchMatchStat.value = middleEditRef.value?.syncSearchQuery(opts) || { current: 0, total: 0 }
 }
 
 const { isDraggingOver } = useWindowLifecycle({
@@ -214,7 +224,7 @@ onUnmounted(() => {
     </main>
 
     <footer class="shrink-0 flex h-6 items-center justify-between border-t bg-muted/30 px-3 text-[11px] text-muted-foreground">
-      <status-bar :active-tab-info="activeTabInfo" />
+      <status-bar :active-tab-info="activeTabInfo" @toggle-line-ending="(le) => middleEditRef?.setActiveLineEnding(le)" />
     </footer>
 
     <div
@@ -232,6 +242,7 @@ onUnmounted(() => {
         :trigger-key="searchTriggerKey"
         :active-tab-id="activeTabInfo?.id || ''"
         :match-stat="searchMatchStat"
+        :match-list="matchListResult"
         :is-large-preview="!!activeTabInfo?.isLargePreview"
         :active-file-path="activeTabInfo?.filePath"
         :active-encoding="activeTabInfo?.encoding"
@@ -240,10 +251,11 @@ onUnmounted(() => {
         @find-prev="handleFindPrev"
         @replace-one="handleReplaceOne"
         @replace-all="handleReplaceAll"
+        @list-all-matches="handleListAllMatches"
+        @jump-match-range="handleJumpMatchRange"
         @jump-large-hit="handleJumpLargeHit"
         @close="handleSearchClose"
     />
-
 
     <codec-dialog v-model:open="codecOpen" v-model:mode="codecMode" :initial-text="codecInitialText" />
     <update-dialog

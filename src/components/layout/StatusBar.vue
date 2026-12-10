@@ -8,11 +8,27 @@ const props = defineProps<{
   activeTabInfo: TabItem | null
 }>()
 
+const emit = defineEmits<{
+  (e: 'toggle-line-ending', next: 'CRLF' | 'LF'): void
+}>()
+
 const { t } = useI18n()
 
 const charCount = computed(() => {
   return props.activeTabInfo ? props.activeTabInfo.content.length : 0
 })
+
+const currentLineEnding = computed<'CRLF' | 'LF'>(() => {
+  if (!props.activeTabInfo) return 'CRLF'
+  if (props.activeTabInfo.lineEnding) return props.activeTabInfo.lineEnding
+  return props.activeTabInfo.content.includes('\r\n') ? 'CRLF' : 'LF'
+})
+
+const handleToggleLineEnding = () => {
+  if (!props.activeTabInfo || props.activeTabInfo.isLargePreview) return
+  const next = currentLineEnding.value === 'CRLF' ? 'LF' : 'CRLF'
+  emit('toggle-line-ending', next)
+}
 </script>
 
 <template>
@@ -39,9 +55,20 @@ const charCount = computed(() => {
   </div>
 
   <!-- 右侧：语言格式、编码格式与字符数统计 -->
+  <!-- 右侧：语言格式、行尾格式、编码格式与字符数统计 -->
   <div v-if="activeTabInfo" class="flex items-center gap-3 shrink-0 pl-2">
     <span>{{ getLanguageLabel(activeTabInfo.language) }}</span>
+    <button
+        type="button"
+        :disabled="!!activeTabInfo.isLargePreview"
+        :title="t('status.toggleLineEndingTip')"
+        class="border-l pl-3 border-border hover:text-foreground disabled:pointer-events-none cursor-pointer"
+        @click="handleToggleLineEnding"
+    >
+      {{ currentLineEnding }}
+    </button>
     <span class="border-l pl-3 border-border">{{ activeTabInfo.encoding }}</span>
     <span class="border-l pl-3 border-border">{{ t('status.chars') }}: {{ charCount }}</span>
   </div>
+
 </template>

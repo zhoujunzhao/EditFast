@@ -51,7 +51,8 @@ export function useEditorTabs() {
       encoding: 'UTF-8',
       language: 'plaintext',
       lastModified: null,
-      fileSize: null
+      fileSize: null,
+      lineEnding: 'CRLF'
     })
     activeTab.value = newId
     await session.syncSession()
@@ -233,6 +234,7 @@ export function useEditorTabs() {
     addTab, moveTab, removeTab,
     closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab,
     setActiveEncoding, togglePosition, handleContentChange, setActiveLanguage,
-    loadLargePreviewChunk: fileOps.loadLargePreviewChunk
+    loadLargePreviewChunk: fileOps.loadLargePreviewChunk,
+    setActiveLineEnding: fileOps.changeTabLineEnding
   }
 }

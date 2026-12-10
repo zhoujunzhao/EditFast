@@ -168,6 +168,8 @@ export function useTabFileOps(
       return
     }
 
+    reactiveTab.lineEnding = detectLineEnding(reactiveTab.content)
+
     await deps.syncSession()
     bindFileWatcher(reactiveTab)
   }
@@ -275,7 +277,8 @@ export function useTabFileOps(
     }
   }
 
-
+  const detectLineEnding = (text: string): 'CRLF' | 'LF' =>
+    text.includes('\r\n') ? 'CRLF' : 'LF'
 
   return {
     watcher,

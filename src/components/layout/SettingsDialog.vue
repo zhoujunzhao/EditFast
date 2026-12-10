@@ -27,7 +27,7 @@ watch(
 )
 
 watch(
-    () => [appSettings.theme, appSettings.fontFamily, appSettings.fontSize, appSettings.wordWrap],
+    () => [appSettings.theme, appSettings.fontFamily, appSettings.fontSize, appSettings.wordWrap, appSettings.showWhitespace],
     () => {
       emit('change')
     }
@@ -126,6 +126,20 @@ const changeFontSize = (delta: number) => {
               @update:model-value="(val: boolean | 'indeterminate') => (appSettings.wordWrap = val === true)"
           />
         </div>
+
+        <!-- 显示空白字符/换行符开关 -->
+        <div class="flex items-center justify-between gap-4">
+          <label for="show-whitespace-toggle" class="font-medium text-foreground cursor-pointer">
+            {{ t('topMenu.edit.showWhitespace') }}
+          </label>
+          <Checkbox
+              id="show-whitespace-toggle"
+              class="rounded-none"
+              :model-value="!!appSettings.showWhitespace"
+              @update:model-value="(val: boolean | 'indeterminate') => (appSettings.showWhitespace = val === true)"
+          />
+        </div>
+
       </div>
 
       <div class="flex items-center justify-between">

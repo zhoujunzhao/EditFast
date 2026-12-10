@@ -126,3 +126,37 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* CodeMirror 显示空白字符时在行尾渲染换行符提示 */
+.cm-highlightSpace::before,
+.cm-highlightTab::before {
+  opacity: 0.45;
+}
+[data-show-whitespace="true"][data-line-ending="CRLF"] .cm-line:not(:last-child)::after {
+  content: "CRLF";
+  display: inline-block;
+  color: var(--muted-foreground);
+  opacity: 0.45;
+  font-size: 0.72em;
+  line-height: 1.1;
+  margin-left: 3px;
+  padding: 0 2px;
+  border: 1px solid currentColor;
+  pointer-events: none;
+  user-select: none;
+  vertical-align: middle;
+}
+[data-show-whitespace="true"][data-line-ending="LF"] .cm-line:not(:last-child)::after {
+  content: "LF";
+  display: inline-block;
+  color: var(--muted-foreground);
+  opacity: 0.45;
+  font-size: 0.72em;
+  line-height: 1.1;
+  margin-left: 3px;
+  padding: 0 2px;
+  border: 1px solid currentColor;
+  pointer-events: none;
+  user-select: none;
+  vertical-align: middle;
+}

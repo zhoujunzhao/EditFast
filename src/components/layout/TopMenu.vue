@@ -19,8 +19,10 @@ import WindowControls from './WindowControls.vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { LANGUAGE_OPTIONS, type EditorLanguage } from '@/utils/languageHelper'
 import { type CaseTransformMode } from '@/utils/textTools'
+import { useAppSettings } from '@/composables/useAppSettings'
 
 const appWindow = getCurrentWindow()
+const { appSettings } = useAppSettings()
 
 defineProps<{
   currentEncoding: string
@@ -96,6 +98,8 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
 <template>
   <div class="flex h-9 w-full items-center justify-between border-b bg-background select-none">
     <Menubar class="border-none bg-transparent shadow-none h-9 px-1">
+
+      <!--文件菜单-->
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.file.self') }}</MenubarTrigger>
         <MenubarContent>
@@ -119,6 +123,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
         </MenubarContent>
       </MenubarMenu>
 
+      <!--编辑菜单-->
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.edit.self') }}</MenubarTrigger>
         <MenubarContent>
@@ -130,6 +135,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
               <RedoIcon /> {{ t('topMenu.edit.redo') }} <MenubarShortcut>Ctrl+Y</MenubarShortcut>
             </MenubarItem>
             <MenubarSeparator />
+
             <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('cut')">
               <Scissors /> {{ t('topMenu.edit.cut') }} <MenubarShortcut>Ctrl+X</MenubarShortcut>
             </MenubarItem>
@@ -140,10 +146,12 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
               <ClipboardPaste /> {{ t('topMenu.edit.paste') }} <MenubarShortcut>Ctrl+V</MenubarShortcut>
             </MenubarItem>
             <MenubarSeparator />
+
             <MenubarItem :disabled="!hasActiveTab" @click="emit('select-all')">
               <TextSelect /> {{ t('topMenu.edit.selectAll') }} <MenubarShortcut>Ctrl+A</MenubarShortcut>
             </MenubarItem>
             <MenubarSeparator />
+
             <MenubarSub>
               <MenubarSubTrigger :disabled="!hasActiveTab || !!isLargePreview" class="gap-2">
                 <CaseSensitive class="h-4 w-4 text-muted-foreground" />
@@ -182,10 +190,20 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
                 </MenubarItem>
               </MenubarSubContent>
             </MenubarSub>
+            <MenubarSeparator />
+
+            <MenubarCheckboxItem
+                :model-value="!!appSettings.showWhitespace"
+                @update:model-value="(val: boolean) => (appSettings.showWhitespace = val)"
+            >
+              {{ t('topMenu.edit.showWhitespace') }}
+            </MenubarCheckboxItem>
+
           </MenubarGroup>
         </MenubarContent>
       </MenubarMenu>
 
+      <!--搜索菜单-->
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.search.self') }}</MenubarTrigger>
         <MenubarContent>
@@ -200,6 +218,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
         </MenubarContent>
       </MenubarMenu>
 
+      <!--编码菜单-->
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.code.self') }}</MenubarTrigger>
         <MenubarContent>
@@ -212,6 +231,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
         </MenubarContent>
       </MenubarMenu>
 
+      <!--语言菜单-->
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.syntax.self') }}</MenubarTrigger>
         <MenubarContent>
@@ -228,6 +248,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
         </MenubarContent>
       </MenubarMenu>
 
+      <!--工具菜单-->
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.tools.self') }}</MenubarTrigger>
         <MenubarContent>
@@ -248,6 +269,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
         </MenubarContent>
       </MenubarMenu>
 
+      <!--设置菜单-->
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.setting.self') }}</MenubarTrigger>
         <MenubarContent>
@@ -281,6 +303,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
         </MenubarContent>
       </MenubarMenu>
 
+      <!--关于菜单-->
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.about.self') }}</MenubarTrigger>
         <MenubarContent>

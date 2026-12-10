@@ -5,7 +5,7 @@ import {
   Plus, X, ArrowUpDown, Loader2, Pin,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning
 } from '@lucide/vue'
-import CodeEditor, { type SearchOptions } from '@/components/layout/CodeEditor.vue'
+import CodeEditor, { type SearchOptions, type MatchLineItem } from '@/components/layout/CodeEditor.vue'
 import TabContextMenu from '@/components/layout/TabContextMenu.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -23,7 +23,8 @@ const {
   syncSession, addTab, openFile, saveActiveFile, saveActiveFileAs,
   saveAllFiles, setActiveEncoding, removeTab, closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab,
   togglePosition, handleContentChange, flushAllCaches, handleDroppedPaths, moveTab,
-  formatActiveJson, minifyActiveJson, setWindowState, setActiveLanguage, loadLargePreviewChunk
+  formatActiveJson, minifyActiveJson, setWindowState, setActiveLanguage, loadLargePreviewChunk,
+  setActiveLineEnding
 } = useEditorTabs()
 
 const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = useTabDragSort(moveTab)
@@ -112,6 +113,12 @@ const jumpToLargeFileOffset = async (offset: number) => {
   await loadLargePreviewChunk(currentTab.value, 'offset', offset)
 }
 
+const collectAllMatches = (opts: SearchOptions): { items: MatchLineItem[]; truncated: boolean } =>
+    activeTab.value ? editorRefs.get(activeTab.value)?.collectAllMatches(opts) || { items: [], truncated: false } : { items: [], truncated: false }
+
+const jumpToMatchRange = (from: number, to: number) => {
+  if (activeTab.value) editorRefs.get(activeTab.value)?.jumpToMatchRange(from, to)
+}
 
 defineExpose({
   currentTab, hasDirtyTabs, createNewTab: addTab, openFile,
@@ -123,7 +130,8 @@ defineExpose({
   setWindowState, setActiveLanguage, syncSession,
   transformActiveCase, duplicateActiveLines, deleteActiveLines,
   jumpToLargeFileOffset,
-  isCompareMode,toggleCompareMode
+  isCompareMode,toggleCompareMode,
+  collectAllMatches, jumpToMatchRange,setActiveLineEnding,
 })
 
 const focusActiveEditor = async () => {
@@ -335,11 +343,13 @@ watch(activeTab, () => {
                   :language="tab.language"
                   :pinned="tab.pinned"
                   :readonly="tab.isLargePreview"
+                  :line-ending="tab.lineEnding || (tab.content.includes('\r\n') ? 'CRLF' : 'LF')"
                   class="flex-1 h-full min-h-0 w-full"
                   @update:model-value="(val) => handleContentChange(tab.id, val)"
                   @save="saveActiveFile"
                   @close-tab="removeTab(tab.id)"
               />
+
             </template>
           </TabsContent>
         </template>

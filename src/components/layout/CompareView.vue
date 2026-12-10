@@ -2,7 +2,9 @@
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EditorView, basicSetup } from 'codemirror'
+import { rectangularSelection, crosshairCursor, highlightWhitespace } from '@codemirror/view'
 import { EditorState, type Extension } from '@codemirror/state'
+import { highlightSelectionMatches } from '@codemirror/search'
 import { MergeView, goToNextChunk, goToPreviousChunk } from '@codemirror/merge'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { ArrowLeftRight, ArrowUp, ArrowDown, Link2, GitCompare, X } from '@lucide/vue'
@@ -72,10 +74,18 @@ const buildBaseExtensions = (tab: TabItem | null, onDocChange?: (val: string) =>
 
   return [
     basicSetup,
-    ...(isLarge ? [] : getLanguageExtensionById(tab?.language || 'plaintext')),
+    rectangularSelection(),
+    crosshairCursor(),
+    ...(isLarge
+        ? []
+        : [
+          highlightSelectionMatches({ minSelectionLength: 2, highlightWordAroundCursor: false }),
+          ...getLanguageExtensionById(tab?.language || 'plaintext')
+        ]),
     ...(readonly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
     ...(!isLarge && appSettings.wordWrap ? [EditorView.lineWrapping] : []),
     ...(appSettings.theme === 'dark' ? [oneDark] : []),
+    ...(!isLarge && appSettings.showWhitespace ? [highlightWhitespace()] : []),
     EditorView.theme({
       '&': { height: '100%', fontSize: `${appSettings.fontSize}px` },
       '.cm-scroller': { overflow: 'auto', fontFamily: appSettings.fontFamily },
@@ -218,7 +228,13 @@ const swapSides = () => {
 }
 
 watch(
-    [leftTabId, rightTabId, diffHighlight, () => appSettings.theme, () => appSettings.fontFamily, () => appSettings.fontSize, () => appSettings.wordWrap],
+    [leftTabId, rightTabId, diffHighlight,
+      () => appSettings.theme,
+      () => appSettings.fontFamily,
+      () => appSettings.fontSize,
+      () => appSettings.wordWrap,
+      () => appSettings.showWhitespace
+    ],
     () => initCompareViews()
 )
 

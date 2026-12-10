@@ -3,7 +3,7 @@ import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EditorView, basicSetup } from 'codemirror'
 import { EditorState, Compartment, Prec, type Extension } from '@codemirror/state'
-import { keymap } from '@codemirror/view'
+import { keymap, rectangularSelection, crosshairCursor, highlightWhitespace } from '@codemirror/view'
 import {
   undo as cmUndo,
   redo as cmRedo,
@@ -14,7 +14,7 @@ import {
   copyLineDown,
   deleteLine
 } from '@codemirror/commands'
-import { search } from '@codemirror/search'
+import { search, highlightSelectionMatches } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { writeText, readText } from '@tauri-apps/plugin-clipboard-manager'
 import {
@@ -37,12 +37,15 @@ import {
 } from '@/components/ui/context-menu'
 import {
   type SearchOptions,
+  type MatchLineItem,
   syncCmSearchQuery,
   cmFindNext,
   cmFindPrev,
   cmReplaceOne,
   cmReplaceAll,
-  cmClearSearch
+  cmClearSearch,
+  cmCollectAllMatches,
+  cmJumpToRange
 } from '@/utils/cmSearchHelper'
 import {
   detectLanguageByFileName,
@@ -54,7 +57,7 @@ import { transformTextCase, type CaseTransformMode } from '@/utils/textTools'
 import { EDITOR_LIGHT_MODE_SIZE } from '@/utils/fileLimits'
 
 
-export type { SearchOptions }
+export type { SearchOptions, MatchLineItem }
 
 const props = defineProps<{
   modelValue: string
@@ -62,6 +65,7 @@ const props = defineProps<{
   language?: EditorLanguage
   pinned?: boolean
   readonly?: boolean
+  lineEnding?: 'CRLF' | 'LF'
 }>()
 
 const emit = defineEmits<{
@@ -81,6 +85,7 @@ let view: EditorView | null = null
 const themeCompartment = new Compartment()
 const fontCompartment = new Compartment()
 const wrapCompartment = new Compartment()
+const whitespaceCompartment = new Compartment()
 
 const buildFontTheme = (fontFamily: string, fontSize: number): Extension =>
     EditorView.theme({
@@ -106,6 +111,9 @@ const buildThemeExtension = (theme: 'light' | 'dark'): Extension =>
 const buildWrapExtension = (wordWrap: boolean, isLargeFile: boolean): Extension =>
     !isLargeFile && wordWrap ? EditorView.lineWrapping : []
 
+const buildWhitespaceExtension = (show: boolean | undefined, isLargeFile: boolean): Extension =>
+    !isLargeFile && show ? [highlightWhitespace()] : []
+
 const initEditor = () => {
   if (!editorContainer.value) return
   if (view) view.destroy()
@@ -124,17 +132,24 @@ const initEditor = () => {
     keymap.of([indentWithTab]),
     basicSetup,
     search({ top: true }),
-    ...(isLargeFile ? [] : getLanguageExtensionById(resolvedLang)),
+    rectangularSelection(),
+    crosshairCursor(),
+    ...(isLargeFile ? [] : [
+      highlightSelectionMatches({ minSelectionLength: 2, highlightWordAroundCursor: false }),
+      ...getLanguageExtensionById(resolvedLang)
+    ]),
     ...(props.readonly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
     wrapCompartment.of(buildWrapExtension(appSettings.wordWrap, isLargeFile)),
     themeCompartment.of(buildThemeExtension(appSettings.theme)),
     fontCompartment.of(buildFontTheme(appSettings.fontFamily, appSettings.fontSize)),
+    whitespaceCompartment.of(buildWhitespaceExtension(appSettings.showWhitespace, isLargeFile)),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
         emit('update:modelValue', update.state.doc.toString())
       }
     })
   ]
+
 
   view = new EditorView({
     state: EditorState.create({
@@ -198,6 +213,17 @@ watch(
       }
     },
     { flush: 'post' }
+)
+
+watch(
+    () => appSettings.showWhitespace,
+    (newShow) => {
+      if (!view) return
+      const isLargeFile = view.state.doc.length > EDITOR_LIGHT_MODE_SIZE
+      view.dispatch({
+        effects: whitespaceCompartment.reconfigure(buildWhitespaceExtension(newShow, isLargeFile))
+      })
+    }
 )
 
 watch(() => props.readonly, () => initEditor())
@@ -293,7 +319,6 @@ const deleteLines = () => {
   view.focus()
 }
 
-
 defineExpose({
   focus, undo, redo, cut, copy, paste, selectAll, transformCase, duplicateLines, deleteLines,
   getSelectedText,
@@ -303,14 +328,22 @@ defineExpose({
   execFindPrev: (opts: SearchOptions) => cmFindPrev(view, opts),
   execReplaceOne: (opts: SearchOptions) => cmReplaceOne(view, opts),
   execReplaceAll: (opts: SearchOptions) => cmReplaceAll(view, opts),
-  clearSearch: () => cmClearSearch(view)
+  clearSearch: () => cmClearSearch(view),
+  collectAllMatches: (opts: SearchOptions) => cmCollectAllMatches(view, opts),
+  jumpToMatchRange: (from: number, to: number) => cmJumpToRange(view, from, to)
 })
 </script>
 
 <template>
   <ContextMenu @update:open="handleContextMenuOpen">
+
     <ContextMenuTrigger class="block h-full w-full overflow-hidden">
-      <div ref="editorContainer" class="h-full w-full overflow-hidden bg-background select-text" />
+      <div
+          ref="editorContainer"
+          :data-show-whitespace="appSettings.showWhitespace ? 'true' : undefined"
+          :data-line-ending="lineEnding || 'CRLF'"
+          class="h-full w-full overflow-hidden bg-background select-text"
+      />
     </ContextMenuTrigger>
 
     <ContextMenuContent class="w-40 rounded-none">

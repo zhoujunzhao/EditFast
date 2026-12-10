@@ -2,21 +2,12 @@
 import { reactive, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  ArrowDown,
-  ArrowUp,
-  Replace,
-  ReplaceAll,
-  ChevronRight,
-  ChevronDown,
-  CaseSensitive,
-  WholeWord,
-  Regex,
-  HardDrive,
-  Loader2
+  ArrowDown, ArrowUp, Replace, ReplaceAll, ChevronRight, ChevronDown,
+  CaseSensitive, WholeWord, Regex, HardDrive, Loader2, ListFilter
 } from '@lucide/vue'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import type { SearchOptions } from './CodeEditor.vue'
+import type { SearchOptions, MatchLineItem } from './CodeEditor.vue'
 import DraggableDialog from './DraggableDialog.vue'
 import { searchLargeFile, type LargeSearchHit } from '@/utils/streamReader'
 
@@ -28,6 +19,7 @@ const props = defineProps<{
   triggerKey?: number
   activeTabId?: string
   matchStat: { current: number; total: number }
+  matchList?: { items: MatchLineItem[]; truncated: boolean }
   isLargePreview?: boolean
   activeFilePath?: string | null
   activeEncoding?: string
@@ -39,12 +31,17 @@ const emit = defineEmits<{
   (e: 'find-prev', opts: SearchOptions): void
   (e: 'replace-one', opts: SearchOptions): void
   (e: 'replace-all', opts: SearchOptions): void
+  (e: 'list-all-matches', opts: SearchOptions): void
+  (e: 'jump-match-range', from: number, to: number, opts: SearchOptions): void
   (e: 'jump-large-hit', offset: number, opts: SearchOptions): void
   (e: 'close'): void
 }>()
 
 const { t } = useI18n()
 const searchInputRef = ref<any>(null)
+
+const showAllMatches = ref(false)
+const activeMatchFrom = ref<number | null>(null)
 
 const form = reactive<SearchOptions>({
   search: '',
@@ -59,17 +56,45 @@ const diskHits = ref<LargeSearchHit[]>([])
 const diskTruncated = ref(false)
 const hasScannedDisk = ref(false)
 
-watch(
-    () => [props.activeTabId, form.search, form.caseSensitive],
-    () => {
-      diskHits.value = []
-      diskTruncated.value = false
-      hasScannedDisk.value = false
-    }
-)
+const handleFullFileScan = async () => {
+  if (!props.activeFilePath || !form.search || isScanningDisk.value) return
+  isScanningDisk.value = true
+  try {
+    const res = await searchLargeFile(
+        props.activeFilePath,
+        form.search,
+        props.activeEncoding || 'UTF-8',
+        form.caseSensitive,
+        500
+    )
+    diskHits.value = res.hits
+    diskTruncated.value = res.truncated
+    hasScannedDisk.value = true
+  } finally {
+    isScanningDisk.value = false
+  }
+}
 
-watch(
-    () => [form.search, form.caseSensitive, form.wholeWord, form.regexp],
+const handleKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    if (e.shiftKey) emit('find-prev', { ...form })
+    else emit('find-next', { ...form })
+  }
+}
+
+const handleListAll = () => {
+  if (!form.search) return
+  showAllMatches.value = true
+  emit('list-all-matches', { ...form })
+}
+
+const handleSelectMatchItem = (item: MatchLineItem) => {
+  activeMatchFrom.value = item.from
+  emit('jump-match-range', item.from, item.to, { ...form })
+}
+
+watch(() => [form.search, form.caseSensitive, form.wholeWord, form.regexp],
     () => {
       if (open.value) {
         emit('query-change', { ...form })
@@ -110,32 +135,17 @@ watch(() => props.activeTabId, async (newTabId) => {
   }
 })
 
-const handleFullFileScan = async () => {
-  if (!props.activeFilePath || !form.search || isScanningDisk.value) return
-  isScanningDisk.value = true
-  try {
-    const res = await searchLargeFile(
-        props.activeFilePath,
-        form.search,
-        props.activeEncoding || 'UTF-8',
-        form.caseSensitive,
-        500
-    )
-    diskHits.value = res.hits
-    diskTruncated.value = res.truncated
-    hasScannedDisk.value = true
-  } finally {
-    isScanningDisk.value = false
-  }
-}
+watch(
+    () => [props.activeTabId, form.search, form.caseSensitive, form.wholeWord, form.regexp],
+    () => {
+      diskHits.value = []
+      diskTruncated.value = false
+      hasScannedDisk.value = false
+      showAllMatches.value = false
+      activeMatchFrom.value = null
+    }
+)
 
-const handleKeydown = (e: KeyboardEvent) => {
-  if (e.key === 'Enter') {
-    e.preventDefault()
-    if (e.shiftKey) emit('find-prev', { ...form })
-    else emit('find-next', { ...form })
-  }
-}
 </script>
 <template>
   <DraggableDialog
@@ -210,6 +220,17 @@ const handleKeydown = (e: KeyboardEvent) => {
           <div class="flex items-center gap-1">
             <Button
                 variant="outline"
+                size="sm"
+                class="h-6 rounded-none text-[11px] px-1.5 gap-1"
+                :disabled="matchStat.total === 0"
+                :title="t('topMenu.search.findAllInDoc')"
+                @click="handleListAll"
+            >
+              <ListFilter class="h-3 w-3" />
+              <span>{{ t('topMenu.search.findAllBtn') }}</span>
+            </Button>
+            <Button
+                variant="outline"
                 size="icon"
                 class="h-6 w-6 rounded-none"
                 :disabled="matchStat.total === 0"
@@ -258,6 +279,41 @@ const handleKeydown = (e: KeyboardEvent) => {
           >
             <ReplaceAll class="h-3.5 w-3.5" />
           </Button>
+        </div>
+
+        <!-- 当前文档所有匹配行汇总列表 -->
+        <div
+            v-if="showAllMatches && matchList && matchList.items.length > 0"
+            class="pt-1.5 border-t border-border/60 space-y-1"
+        >
+          <div class="flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>
+              {{ matchList.truncated
+                ? t('topMenu.search.diskHitsTruncated', { count: matchList.items.length })
+                : t('topMenu.search.diskHitsCount', { count: matchList.items.length }) }}
+            </span>
+            <button
+                type="button"
+                class="text-[11px] hover:text-foreground cursor-pointer"
+                @click="showAllMatches = false"
+            >
+              {{ t('topMenu.about.close') }}
+            </button>
+          </div>
+
+          <div class="max-h-48 overflow-y-auto border border-border bg-muted/20 divide-y divide-border/50">
+            <button
+                v-for="(item, idx) in matchList.items"
+                :key="`${item.from}-${idx}`"
+                type="button"
+                @click="handleSelectMatchItem(item)"
+                :class="activeMatchFrom === item.from ? 'bg-primary/15 text-primary' : 'hover:bg-accent text-foreground/90'"
+                class="w-full px-2 py-1 text-left text-[11px] flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <span class="shrink-0 font-mono text-[10px] text-primary w-11">L{{ item.lineNumber }}</span>
+              <span class="truncate font-mono">{{ item.lineText }}</span>
+            </button>
+          </div>
         </div>
 
         <!-- 大文件全文件磁盘流式扫描 -->

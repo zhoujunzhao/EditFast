@@ -42,7 +42,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: (localStorage.getItem('edit-fast-theme') as 'light' | 'dark') || 'light',
   fontFamily: localStorage.getItem('edit-fast-font-family') || DEFAULT_FONT_FAMILY,
   fontSize: Number(localStorage.getItem('edit-fast-font-size')) || 14,
-  wordWrap: localStorage.getItem('edit-fast-word-wrap') !== 'false'
+  wordWrap: localStorage.getItem('edit-fast-word-wrap') !== 'false',
+  showWhitespace: localStorage.getItem('edit-fast-show-whitespace') === 'true'
 }
 
 const appSettings = reactive<AppSettings>({ ...DEFAULT_SETTINGS })
@@ -87,6 +88,13 @@ watch(
   }
 )
 
+watch(
+  () => appSettings.showWhitespace,
+  (val) => {
+    localStorage.setItem('edit-fast-show-whitespace', String(Boolean(val)))
+  }
+)
+
 export function useAppSettings() {
   const hydrateSettings = (saved?: Partial<AppSettings>) => {
     if (!saved) return
@@ -102,6 +110,9 @@ export function useAppSettings() {
     if (typeof saved.wordWrap === 'boolean') {
       appSettings.wordWrap = saved.wordWrap
     }
+    if (typeof saved.showWhitespace === 'boolean') {
+      appSettings.showWhitespace = saved.showWhitespace
+    }
   }
 
   const resetSettings = () => {
@@ -109,6 +120,7 @@ export function useAppSettings() {
     appSettings.fontFamily = DEFAULT_FONT_FAMILY
     appSettings.fontSize = 14
     appSettings.wordWrap = true
+    appSettings.showWhitespace = false
   }
 
   return {

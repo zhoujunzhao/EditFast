@@ -25,7 +25,8 @@
       "sentenceCase": "每句第一个字母大写",
       "lineOps": "行操作",
       "duplicateLine": "复制行",
-      "deleteLine": "删除行"
+      "deleteLine": "删除行",
+      "showWhitespace": "显示空白字符与换行符"
     },
     "search": {
       "self": "查找",
@@ -45,8 +46,9 @@
       "scanFullFile": "扫描整个大文件",
       "scanningDisk": "正在流式扫描...",
       "diskHitsCount": "全文件共找到 {count} 处",
-      "diskHitsTruncated": "已显示前 {count} 处匹配"
-
+      "diskHitsTruncated": "已显示前 {count} 处匹配",
+      "findAllBtn": "查找全部",
+      "findAllInDoc": "列出当前文档所有匹配行"
     },
     "code": { "self": "编码" },
     "syntax": { "self": "语言" },
@@ -164,7 +166,8 @@
     "dirtyCached": "未保存修改（已自动缓存）",
     "saved": "已保存",
     "ready": "就绪",
-    "chars": "字符数"
+    "chars": "字符数",
+    "toggleLineEndingTip": "点击切换行尾换行符格式 (CRLF / LF)"
   },
   "cm": {
     "Find": "查找",

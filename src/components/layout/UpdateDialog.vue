@@ -90,7 +90,7 @@ const handleDownloadAndInstall = async () => {
 }
 
 const handleOpenReleasePage = async () => {
-  const url = updateInfo.value?.html_url || 'https://github.com'
+  const url = updateInfo.value?.html_url || 'https://github.com/zhoujunzhao/EditFast/releases'
   try {
     await openUrl(url)
   } catch {

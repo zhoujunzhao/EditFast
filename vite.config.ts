@@ -22,6 +22,7 @@ export default defineConfig(({ command }) => {
         "@codemirror/language",
         "@codemirror/commands",
         "@codemirror/search",
+        "@codemirror/merge",
         "codemirror"
       ],
     },
@@ -33,6 +34,7 @@ export default defineConfig(({ command }) => {
         "@codemirror/language",
         "@codemirror/commands",
         "@codemirror/search",
+        "@codemirror/merge",
         "@codemirror/theme-one-dark",
         "@codemirror/lang-html",
         "@codemirror/lang-javascript",
