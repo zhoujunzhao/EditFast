@@ -15,6 +15,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read Tag Release Notes
+        id: tag_notes
+        shell: pwsh
+        run: |
+          $notes = git tag -l --format='%(contents)' ${{ github.ref_name }}
+          if (-not $notes) { $notes = "Release ${{ github.ref_name }}" }
+          $eof = "EOF_$([guid]::NewGuid().ToString('N'))"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "notes<<$eof"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value $notes
+          Add-Content -Path $env:GITHUB_OUTPUT -Value $eof
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -41,7 +54,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: src-tauri/target/x86_64-pc-windows-msvc/release/EditFast.exe
-          generate_release_notes: true
+          body: ${{ steps.tag_notes.outputs.notes }}
           draft: false
           prerelease: false
         env:

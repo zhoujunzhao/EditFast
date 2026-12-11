@@ -19,6 +19,59 @@ function runCmd(cmd: string[], errorMsg: string) {
   }
 }
 
+function buildGroupedChangelog(rawSubjects: string[]): string {
+  const groups = {
+    added: [] as string[],
+    fixed: [] as string[],
+    optimized: [] as string[],
+    other: [] as string[]
+  }
+
+  for (const raw of rawSubjects) {
+    const line = raw.trim()
+    if (!line || /^chore:\s*release\s+v/i.test(line)) continue
+
+    // 匹配 增加 / 新增 / feat
+    const addMatch = line.match(/^(?:增加|新增|feat)(?:\([^)]+\))?[:：]\s*(.+)$/i)
+    if (addMatch) {
+      groups.added.push(`- ${addMatch[1].trim()}`)
+      continue
+    }
+
+    // 匹配 修复 / fix / bugfix
+    const fixMatch = line.match(/^(?:修复|fix|bugfix)(?:\([^)]+\))?[:：]\s*(.+)$/i)
+    if (fixMatch) {
+      groups.fixed.push(`- ${fixMatch[1].trim()}`)
+      continue
+    }
+
+    // 匹配 优化 / 改进 / perf / refactor / style
+    const optMatch = line.match(/^(?:优化|改进|perf|refactor|style)(?:\([^)]+\))?[:：]\s*(.+)$/i)
+    if (optMatch) {
+      groups.optimized.push(`- ${optMatch[1].trim()}`)
+      continue
+    }
+
+    groups.other.push(`- ${line}`)
+  }
+
+  const sections: string[] = []
+  if (groups.added.length > 0) {
+    sections.push(`### ✨ 增加\n${groups.added.join('\n')}`)
+  }
+  if (groups.fixed.length > 0) {
+    sections.push(`### 🐛 修复\n${groups.fixed.join('\n')}`)
+  }
+  if (groups.optimized.length > 0) {
+    sections.push(`### ⚡ 优化\n${groups.optimized.join('\n')}`)
+  }
+  if (groups.other.length > 0) {
+    sections.push(`### 📝 其他\n${groups.other.join('\n')}`)
+  }
+
+  return sections.length > 0 ? sections.join('\n\n') : '- 常规维护与细节优化'
+}
+
 let targetVersion = ''
 
 if (rawArg) {
@@ -57,7 +110,6 @@ if (rawArg) {
   targetVersion = nextVersion
   console.log(`✅ 版本号已从 ${currentVersion} 更新为: ${nextVersion}`)
 } else if (shouldTag) {
-  // 未传新版本号但单独传了 --tag 时，读取当前 package.json 版本号
   const pkg = await Bun.file('package.json').json()
   targetVersion = String(pkg.version || '')
 }
@@ -69,7 +121,25 @@ if (shouldTag) {
   }
   const tagName = `v${targetVersion}`
 
-  // 同步更新 Cargo.lock 中的版本号（如存在）
+  // 提取自上一个版本标签以来的所有提交记录并自动分组
+  const prevTagProc = Bun.spawnSync(['git', 'describe', '--tags', '--abbrev=0', '--match', 'v*.*.*'], {
+    stdout: 'pipe',
+    stderr: 'ignore'
+  })
+  const prevTag = prevTagProc.exitCode === 0 ? prevTagProc.stdout.toString().trim() : ''
+  const logRange = prevTag ? `${prevTag}..HEAD` : 'HEAD'
+  const logProc = Bun.spawnSync(['git', 'log', logRange, '--no-merges', '--pretty=format:%s'], {
+    stdout: 'pipe',
+    stderr: 'ignore'
+  })
+  const rawLogs = logProc.exitCode === 0 ? logProc.stdout.toString().trim() : ''
+  const subjects = rawLogs ? rawLogs.split(/\r?\n/) : []
+
+  const changelogBody = buildGroupedChangelog(subjects)
+  const tagMessage = `Release ${tagName}\n\n${changelogBody}`
+
+  console.log(`📝 本次发版更新日志：\n${changelogBody}\n`)
+
   if (await Bun.file('src-tauri/Cargo.lock').exists()) {
     Bun.spawnSync(['cargo', 'check', '--manifest-path', 'src-tauri/Cargo.toml'], {
       stdout: 'ignore',
@@ -83,7 +153,7 @@ if (shouldTag) {
     Bun.spawnSync(['git', 'add', 'src-tauri/Cargo.lock'])
   }
   runCmd(['git', 'commit', '-m', `chore: release ${tagName}`], 'git commit 失败（请确认工作区有变更或已配置 git 用户信息）')
-  runCmd(['git', 'tag', '-a', tagName, '-m', `Release ${tagName}`], `创建标签 ${tagName} 失败（可能标签已存在）`)
+  runCmd(['git', 'tag', '-a', tagName, '-m', tagMessage], `创建标签 ${tagName} 失败（可能标签已存在）`)
   console.log(`🏷️  已创建 Git 标签: ${tagName}`)
 
   if (shouldPush) {

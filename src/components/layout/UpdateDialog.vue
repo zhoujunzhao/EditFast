@@ -159,7 +159,7 @@ onUnmounted(() => {
         </div>
 
         <!-- 可选 GitHub 下载加速镜像 -->
-        <div class="space-y-1">
+        <div class="space-y-1" style="display: none;">
           <label class="text-[11px] text-muted-foreground block">
             {{ t('topMenu.about.mirrorLabel') }}
           </label>
