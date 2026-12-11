@@ -14,6 +14,7 @@ import CodecDialog from '@/components/layout/CodecDialog.vue'
 import { useWindowLifecycle } from '@/composables/useWindowLifecycle'
 import { invoke } from '@tauri-apps/api/core'
 import UpdateDialog, { type UpdateCheckResult } from '@/components/layout/UpdateDialog.vue'
+import GoToLineDialog from '@/components/layout/GoToLineDialog.vue'
 
 const matchListResult = ref<{ items: MatchLineItem[]; truncated: boolean }>({ items: [], truncated: false })
 
@@ -21,6 +22,7 @@ const codecOpen = ref(false)
 const codecMode = ref<'base64' | 'url'>('base64')
 const codecInitialText = ref('')
 const settingsOpen = ref(false)
+const goToLineOpen = ref(false)
 
 const { t } = useI18n()
 const middleEditRef = ref<InstanceType<typeof MiddleEdit> | null>(null)
@@ -138,6 +140,9 @@ const handleKeydown = (e: KeyboardEvent) => {
     } else if (key === 'd' && !e.shiftKey && !e.altKey) {
       e.preventDefault()
       if (isEditableTab.value) middleEditRef.value?.deleteActiveLines()
+    }else if (key === 'g' && !e.shiftKey && !e.altKey) {
+      e.preventDefault()
+      if (activeTabInfo.value) goToLineOpen.value = true
     }
   }
 }
@@ -175,6 +180,8 @@ onUnmounted(() => {
           :current-encoding="activeTabInfo?.encoding || 'UTF-8'"
           :has-active-tab="!!activeTabInfo"
           :is-large-preview="!!activeTabInfo?.isLargePreview"
+          :current-language="activeTabInfo?.language || 'plaintext'"
+          :is-compare-mode="!!middleEditRef?.isCompareMode"
           @new-file="middleEditRef?.createNewTab()"
           @open-file="middleEditRef?.openFile()"
           @save-file="middleEditRef?.saveActiveFile()"
@@ -193,14 +200,13 @@ onUnmounted(() => {
           @open-about="aboutOpen = true"
           @check-update="openManualUpdateDialog"
           @open-codec="openCodecDialog"
-          :current-language="activeTabInfo?.language || 'plaintext'"
           @change-language="(lang) => middleEditRef?.setActiveLanguage(lang)"
           @open-settings="settingsOpen = true"
           @transform-case="(mode) => middleEditRef?.transformActiveCase(mode)"
           @duplicate-lines="middleEditRef?.duplicateActiveLines()"
           @delete-lines="middleEditRef?.deleteActiveLines()"
-          :is-compare-mode="!!middleEditRef?.isCompareMode"
           @toggle-compare="middleEditRef?.toggleCompareMode()"
+          @go-to-line="goToLineOpen = true"
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"
@@ -224,7 +230,11 @@ onUnmounted(() => {
     </main>
 
     <footer class="shrink-0 flex h-6 items-center justify-between border-t bg-muted/30 px-3 text-[11px] text-muted-foreground">
-      <status-bar :active-tab-info="activeTabInfo" @toggle-line-ending="(le) => middleEditRef?.setActiveLineEnding(le)" />
+      <status-bar
+          :active-tab-info="activeTabInfo"
+          :cursor-stats="middleEditRef?.cursorStats"
+          @toggle-line-ending="(le) => middleEditRef?.setActiveLineEnding(le)"
+      />
     </footer>
 
     <div
@@ -265,5 +275,12 @@ onUnmounted(() => {
     />
     <about-dialog v-model:open="aboutOpen" />
     <settings-dialog v-model:open="settingsOpen" @change="middleEditRef?.syncSession()" />
+    <go-to-line-dialog
+        v-model:open="goToLineOpen"
+        :current-line="middleEditRef?.cursorStats?.line || 1"
+        :total-lines="middleEditRef?.cursorStats?.totalLines || 1"
+        @jump-line="(line) => middleEditRef?.goToActiveLine(line)"
+    />
+
   </div>
 </template>

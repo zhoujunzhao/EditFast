@@ -7,7 +7,7 @@ import {
   RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, Search, Replace,
   Braces, Minimize2, Binary, Link2, Languages, LogOut,
   CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
-  Rows3, CopyPlus, Trash2, RefreshCw, Columns2
+  Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -57,6 +57,7 @@ const emit = defineEmits<{
   (e: 'duplicate-lines'): void
   (e: 'delete-lines'): void
   (e: 'toggle-compare'): void
+  (e: 'go-to-line'): void
 }>()
 
 const { t, locale } = useI18n()
@@ -213,6 +214,11 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
             </MenubarItem>
             <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('replace')">
               <Replace /> {{ t('topMenu.search.replace') }} <MenubarShortcut>Ctrl+H</MenubarShortcut>
+            </MenubarItem>
+            <MenubarSeparator />
+
+            <MenubarItem :disabled="!hasActiveTab" @click="emit('go-to-line')">
+              <ArrowDownToLine /> {{ t('topMenu.search.goToLine') }} <MenubarShortcut>Ctrl+G</MenubarShortcut>
             </MenubarItem>
           </MenubarGroup>
         </MenubarContent>

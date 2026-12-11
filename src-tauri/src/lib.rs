@@ -121,16 +121,22 @@ async fn check_github_update() -> Result<UpdateCheckResult, String> {
         .to_string();
 
     // 优先查找 Release 附件中的 .exe 单文件直链
+    // 优先查找 Release 附件中匹配 editfast 的 .exe 单文件直链
     let mut download_url = String::new();
     if let Some(assets) = json["assets"].as_array() {
-        for asset in assets {
-            let name = asset["name"].as_str().unwrap_or("").to_lowercase();
-            if name.ends_with(".exe") {
-                download_url = asset["browser_download_url"].as_str().unwrap_or("").to_string();
-                break;
-            }
+        let exe_assets: Vec<&serde_json::Value> = assets
+            .iter()
+            .filter(|a| a["name"].as_str().unwrap_or("").to_lowercase().ends_with(".exe"))
+            .collect();
+        let target_asset = exe_assets
+            .iter()
+            .find(|a| a["name"].as_str().unwrap_or("").to_lowercase().contains("editfast"))
+            .or_else(|| exe_assets.first());
+        if let Some(asset) = target_asset {
+            download_url = asset["browser_download_url"].as_str().unwrap_or("").to_string();
         }
     }
+
 
     let has_update = !latest_version.is_empty()
         && parse_version_tuple(&latest_version) > parse_version_tuple(&current_version);

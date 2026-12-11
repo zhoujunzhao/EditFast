@@ -203,7 +203,8 @@ export function useTabFileOps(
           extensions: [
             'txt', 'md', 'json', 'js', 'ts', 'vue', 'html', 'htm',
             'css', 'xml', 'yaml', 'yml', 'properties', 'ini', 'conf',
-            'rs', 'py', 'log', 'csv'
+            'rs', 'py', 'java', 'go', 'c', 'cpp', 'h', 'hpp', 'sql',
+            'log', 'csv'
           ]
         },
         { name: t('dialog.filterAll'), extensions: ['*'] }

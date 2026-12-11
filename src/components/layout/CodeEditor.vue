@@ -56,8 +56,25 @@ import { useAppSettings } from '@/composables/useAppSettings'
 import { transformTextCase, type CaseTransformMode } from '@/utils/textTools'
 import { EDITOR_LIGHT_MODE_SIZE } from '@/utils/fileLimits'
 
+export interface CursorStats {
+  line: number
+  col: number
+  sel: number
+  totalLines: number
+}
 
 export type { SearchOptions, MatchLineItem }
+
+const goToLine = (lineNumber: number) => {
+  if (!view) return
+  const clamped = Math.max(1, Math.min(Math.floor(lineNumber), view.state.doc.lines))
+  const lineInfo = view.state.doc.line(clamped)
+  view.dispatch({
+    selection: { anchor: lineInfo.from },
+    scrollIntoView: true
+  })
+  view.focus()
+}
 
 const props = defineProps<{
   modelValue: string
@@ -70,6 +87,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
+  (e: 'cursor-change', stats: CursorStats): void
   (e: 'save'): void
   (e: 'close-tab'): void
 }>()
@@ -114,6 +132,23 @@ const buildWrapExtension = (wordWrap: boolean, isLargeFile: boolean): Extension 
 const buildWhitespaceExtension = (show: boolean | undefined, isLargeFile: boolean): Extension =>
     !isLargeFile && show ? [highlightWhitespace()] : []
 
+const emitCursorStats = (targetView: EditorView | null) => {
+  if (!targetView) return
+  const state = targetView.state
+  const main = state.selection.main
+  const lineObj = state.doc.lineAt(main.head)
+  let sel = 0
+  for (const range of state.selection.ranges) {
+    sel += Math.abs(range.to - range.from)
+  }
+  emit('cursor-change', {
+    line: lineObj.number,
+    col: main.head - lineObj.from + 1,
+    sel,
+    totalLines: state.doc.lines
+  })
+}
+
 const initEditor = () => {
   if (!editorContainer.value) return
   if (view) view.destroy()
@@ -147,6 +182,9 @@ const initEditor = () => {
       if (update.docChanged) {
         emit('update:modelValue', update.state.doc.toString())
       }
+      if (update.docChanged || update.selectionSet) {
+        emitCursorStats(update.view)
+      }
     })
   ]
 
@@ -158,6 +196,7 @@ const initEditor = () => {
     }),
     parent: editorContainer.value
   })
+  emitCursorStats(view)
 }
 
 onMounted(() => initEditor())
@@ -320,7 +359,7 @@ const deleteLines = () => {
 }
 
 defineExpose({
-  focus, undo, redo, cut, copy, paste, selectAll, transformCase, duplicateLines, deleteLines,
+  focus, undo, redo, cut, copy, paste, selectAll, transformCase, duplicateLines, deleteLines, goToLine,
   getSelectedText,
   refreshLayout,
   syncSearchQuery: (opts: SearchOptions) => syncCmSearchQuery(view, opts),
@@ -331,6 +370,7 @@ defineExpose({
   clearSearch: () => cmClearSearch(view),
   collectAllMatches: (opts: SearchOptions) => cmCollectAllMatches(view, opts),
   jumpToMatchRange: (from: number, to: number) => cmJumpToRange(view, from, to)
+
 })
 </script>
 

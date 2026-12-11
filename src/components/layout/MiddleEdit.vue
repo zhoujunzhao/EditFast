@@ -5,7 +5,7 @@ import {
   Plus, X, ArrowUpDown, Loader2, Pin,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning
 } from '@lucide/vue'
-import CodeEditor, { type SearchOptions, type MatchLineItem } from '@/components/layout/CodeEditor.vue'
+import CodeEditor, { type SearchOptions, type MatchLineItem, type CursorStats } from '@/components/layout/CodeEditor.vue'
 import TabContextMenu from '@/components/layout/TabContextMenu.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -28,9 +28,19 @@ const {
 } = useEditorTabs()
 
 const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = useTabDragSort(moveTab)
-
+const cursorStats = ref<CursorStats>({ line: 1, col: 1, sel: 0, totalLines: 1 })
 const isCompareMode = ref(false)
 const compareRightTabId = ref('')
+
+const handleCursorChange = (tabId: string, stats: CursorStats) => {
+  if (tabId === activeTab.value) {
+    cursorStats.value = stats
+  }
+}
+
+const goToActiveLine = (line: number) => {
+  if (activeTab.value) editorRefs.get(activeTab.value)?.goToLine(line)
+}
 
 const toggleCompareMode = () => {
   if (tabs.value.length === 0) return
@@ -132,6 +142,7 @@ defineExpose({
   jumpToLargeFileOffset,
   isCompareMode,toggleCompareMode,
   collectAllMatches, jumpToMatchRange,setActiveLineEnding,
+  cursorStats, goToActiveLine,
 })
 
 const focusActiveEditor = async () => {
@@ -348,6 +359,7 @@ watch(activeTab, () => {
                   @update:model-value="(val) => handleContentChange(tab.id, val)"
                   @save="saveActiveFile"
                   @close-tab="removeTab(tab.id)"
+                  @cursor-change="(stats) => handleCursorChange(tab.id, stats)"
               />
 
             </template>

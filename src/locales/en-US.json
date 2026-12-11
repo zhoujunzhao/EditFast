@@ -49,7 +49,13 @@
       "diskHitsCount": "{count} matches in file",
       "diskHitsTruncated": "Showing first {count} matches",
       "findAllBtn": "Find All",
-      "findAllInDoc": "List all matching lines in current document"
+      "findAllInDoc": "List all matching lines in current document",
+      "goToLine": "Go to Line...",
+      "goToLineTitle": "Go to Line",
+      "currentLineLabel": "Current Line: {line}",
+      "goToLinePlaceholder": "Enter line number...",
+      "jumpBtn": "Go"
+
     },
     "code": {  "self": "Encoding"  },
     "syntax": { "self": "Language" },

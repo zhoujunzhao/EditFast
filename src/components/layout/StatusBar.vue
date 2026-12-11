@@ -3,9 +3,11 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TabItem } from '@/utils/tabCache'
 import { getLanguageLabel } from '@/utils/languageHelper'
+import type { CursorStats } from './CodeEditor.vue'
 
 const props = defineProps<{
   activeTabInfo: TabItem | null
+  cursorStats?: CursorStats
 }>()
 
 const emit = defineEmits<{
@@ -54,9 +56,11 @@ const handleToggleLineEnding = () => {
     <span v-else>{{ t('status.ready') }}</span>
   </div>
 
-  <!-- 右侧：语言格式、编码格式与字符数统计 -->
   <!-- 右侧：语言格式、行尾格式、编码格式与字符数统计 -->
   <div v-if="activeTabInfo" class="flex items-center gap-3 shrink-0 pl-2">
+    <span v-if="cursorStats" class="font-mono">
+      Ln {{ cursorStats.line }}, Col {{ cursorStats.col }}<template v-if="cursorStats.sel > 0"> (Sel {{ cursorStats.sel }})</template>
+    </span>
     <span>{{ getLanguageLabel(activeTabInfo.language) }}</span>
     <button
         type="button"

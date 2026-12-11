@@ -48,7 +48,13 @@
       "diskHitsCount": "全文件共找到 {count} 处",
       "diskHitsTruncated": "已显示前 {count} 处匹配",
       "findAllBtn": "查找全部",
-      "findAllInDoc": "列出当前文档所有匹配行"
+      "findAllInDoc": "列出当前文档所有匹配行",
+      "goToLine": "跳转到行...",
+      "goToLineTitle": "跳转到指定行",
+      "currentLineLabel": "当前第 {line} 行",
+      "goToLinePlaceholder": "输入目标行号...",
+      "jumpBtn": "跳转"
+
     },
     "code": { "self": "编码" },
     "syntax": { "self": "语言" },

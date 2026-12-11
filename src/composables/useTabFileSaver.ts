@@ -84,7 +84,10 @@ export function useTabFileSaver(
     await removeTabTempFile(tab.id)
     await deps.syncSession()
     if (isNewPath) {
-      tab.language = detectLanguageByFileName(tab.title)
+      const detected = detectLanguageByFileName(tab.title)
+      if (detected !== 'plaintext' || !tab.language) {
+        tab.language = detected
+      }
       bindFileWatcher(tab)
     }
     return true
@@ -221,7 +224,6 @@ export function useTabFileSaver(
     if (current === targetEnding) return
 
     tab.lineEnding = targetEnding
-    tab.content = normalizeLineEndings(tab.content, targetEnding)
     tab.isDirty = true
     await deps.cacheTabImmediately(tab, true)
   }
