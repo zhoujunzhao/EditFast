@@ -39,7 +39,7 @@ function buildGroupedChangelog(rawSubjects: string[]): string {
     }
 
     // 匹配 修复 / fix / bugfix
-    const fixMatch = line.match(/^(?:修复|fix|bugfix)(?:\([^)]+\))?[:：]\s*(.+)$/i)
+    const fixMatch = line.match(/^(?:修复|修正|fix|bugfix)(?:\([^)]+\))?[:：]\s*(.+)$/i)
     if (fixMatch) {
       groups.fixed.push(`- ${fixMatch[1].trim()}`)
       continue

@@ -7,7 +7,7 @@ import {
   RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, Search, Replace,
   Braces, Minimize2, Binary, Link2, Languages, LogOut,
   CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
-  Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine
+  Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -30,6 +30,7 @@ defineProps<{
   currentLanguage: EditorLanguage
   isLargePreview?: boolean
   isCompareMode?: boolean
+  canPreview?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -58,6 +59,7 @@ const emit = defineEmits<{
   (e: 'delete-lines'): void
   (e: 'toggle-compare'): void
   (e: 'go-to-line'): void
+  (e: 'toggle-preview'): void
 }>()
 
 const { t, locale } = useI18n()
@@ -272,6 +274,10 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
             <Link2 />{{ t('topMenu.tools.urlTool') }}
           </MenubarItem>
           <MenubarItem :disabled="!hasActiveTab" @click="emit('toggle-compare')"><Columns2 /> {{ t('compare.toggleTip') }}</MenubarItem>
+          <MenubarItem :disabled="!canPreview" @click="emit('toggle-preview')">
+            <Eye /> {{ t('preview.toggleTip') }} <MenubarShortcut>Ctrl+Shift+P</MenubarShortcut>
+          </MenubarItem>
+
         </MenubarContent>
       </MenubarMenu>
 

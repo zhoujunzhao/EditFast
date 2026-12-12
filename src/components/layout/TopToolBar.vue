@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import {
-  FilePlus2,
-  FolderOpen,
-  Save,
-  SaveAll,
-  Undo2,
-  Redo2,
-  Search,
-  Replace,
-  Columns2
+  FilePlus2,  FolderOpen,  Save,  SaveAll,  Undo2,  Redo2,  Search,  Replace,
+  Columns2, Eye
 } from '@lucide/vue'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Button } from '@/components/ui/button'
@@ -19,6 +12,9 @@ defineProps<{
   hasDirtyTabs: boolean
   isLargePreview?: boolean
   isCompareMode?: boolean
+  canPreview?: boolean
+  isPreviewOpen?: boolean
+
 }>()
 
 const emit = defineEmits<{
@@ -31,6 +27,7 @@ const emit = defineEmits<{
   (e: 'find'): void
   (e: 'replace'): void
   (e: 'toggle-compare'): void
+  (e: 'toggle-preview'): void
 }>()
 
 const { t } = useI18n()
@@ -148,6 +145,19 @@ const { t } = useI18n()
         @click="emit('toggle-compare')"
     >
       <Columns2 class="h-4 w-4" />
+    </Button>
+
+    <Button
+        v-if="canPreview"
+        variant="ghost"
+        size="sm"
+        class="h-7 rounded-none px-2 text-xs gap-1"
+        :class="isPreviewOpen ? 'bg-primary/15 text-primary' : ''"
+        :title="`${t('preview.toggleTip')} (Ctrl+Shift+P)`"
+        @click="emit('toggle-preview')"
+    >
+      <Eye class="h-3.5 w-3.5" />
+      <span>{{ t('preview.btnLabel') }}</span>
     </Button>
 
 

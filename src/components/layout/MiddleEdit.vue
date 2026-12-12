@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, nextTick, watch } from 'vue'
+import { ref, computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Plus, X, ArrowUpDown, Loader2, Pin,
@@ -13,6 +13,8 @@ import { useEditorTabs } from '@/composables/useEditorTabs'
 import { useTabDragSort } from '@/composables/useTabDragSort'
 import type { CaseTransformMode } from '@/utils/textTools'
 import CompareView from '@/components/layout/CompareView.vue'
+import PreviewPane from '@/components/layout/PreviewPane.vue'
+import { detectExtensionByContent } from '@/utils/languageHelper'
 
 const MIN_TAB_WIDTH = 60
 const MAX_TAB_WIDTH = 120
@@ -31,6 +33,71 @@ const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = us
 const cursorStats = ref<CursorStats>({ line: 1, col: 1, sel: 0, totalLines: 1 })
 const isCompareMode = ref(false)
 const compareRightTabId = ref('')
+
+const previewTabIds = ref<Set<string>>(new Set())
+const previewSyncScroll = ref(true)
+
+let previewPaneInstance: InstanceType<typeof PreviewPane> | null = null
+const setPreviewPaneRef = (el: any) => {
+  previewPaneInstance = el || null
+}
+
+const handleEditorScrollRatio = (tabId: string, ratio: number) => {
+  if (tabId !== activeTab.value || !isActivePreviewOpen.value || activePreviewMode.value !== 'markdown') return
+  if (!previewSyncScroll.value) return
+  previewPaneInstance?.setScrollRatio(ratio)
+}
+
+
+const handlePreviewScrollRatio = (ratio: number) => {
+  if (!activeTab.value || !previewSyncScroll.value) return
+  editorRefs.get(activeTab.value)?.setScrollRatio(ratio)
+}
+
+const activePreviewMode = computed<'html' | 'markdown' | null>(() => {
+  const tab = currentTab.value
+  if (!tab || tab.isLargePreview) return null
+  if (tab.language === 'html') return 'html'
+  if (tab.language === 'markdown') return 'markdown'
+  if (!tab.filePath && (!tab.language || tab.language === 'plaintext')) {
+    const ext = detectExtensionByContent(tab.content)
+    if (ext === '.html') return 'html'
+    if (ext === '.md') return 'markdown'
+  }
+  return null
+})
+
+const canPreviewActive = computed(() => activePreviewMode.value !== null)
+
+const isActivePreviewOpen = computed(() =>
+    Boolean(activeTab.value && canPreviewActive.value && previewTabIds.value.has(activeTab.value))
+)
+
+const toggleActivePreview = () => {
+  if (!activeTab.value || !canPreviewActive.value) return
+  if (isCompareMode.value) isCompareMode.value = false
+  const next = new Set(previewTabIds.value)
+  if (next.has(activeTab.value)) next.delete(activeTab.value)
+  else next.add(activeTab.value)
+  previewTabIds.value = next
+  requestAnimationFrame(() => {
+    if (activeTab.value) editorRefs.get(activeTab.value)?.refreshLayout()
+  })
+}
+
+const closeActivePreview = () => {
+  if (!activeTab.value || !previewTabIds.value.has(activeTab.value)) return
+  const next = new Set(previewTabIds.value)
+  next.delete(activeTab.value)
+  previewTabIds.value = next
+  requestAnimationFrame(() => {
+    if (activeTab.value) {
+      const editor = editorRefs.get(activeTab.value)
+      editor?.refreshLayout()
+      editor?.focus()
+    }
+  })
+}
 
 const handleCursorChange = (tabId: string, stats: CursorStats) => {
   if (tabId === activeTab.value) {
@@ -143,6 +210,7 @@ defineExpose({
   isCompareMode,toggleCompareMode,
   collectAllMatches, jumpToMatchRange,setActiveLineEnding,
   cursorStats, goToActiveLine,
+  canPreviewActive, isActivePreviewOpen, toggleActivePreview,
 })
 
 const focusActiveEditor = async () => {
@@ -346,21 +414,36 @@ watch(activeTab, () => {
                 </div>
               </div>
 
-              <CodeEditor
-                  :key="tab.id"
-                  :ref="(el) => setEditorRef(tab.id, el)"
-                  :model-value="tab.content"
-                  :file-name="tab.title"
-                  :language="tab.language"
-                  :pinned="tab.pinned"
-                  :readonly="tab.isLargePreview"
-                  :line-ending="tab.lineEnding || (tab.content.includes('\r\n') ? 'CRLF' : 'LF')"
-                  class="flex-1 h-full min-h-0 w-full"
-                  @update:model-value="(val) => handleContentChange(tab.id, val)"
-                  @save="saveActiveFile"
-                  @close-tab="removeTab(tab.id)"
-                  @cursor-change="(stats) => handleCursorChange(tab.id, stats)"
-              />
+              <div class="flex-1 flex min-h-0 h-full w-full overflow-hidden">
+                <CodeEditor
+                    :key="tab.id"
+                    :ref="(el) => setEditorRef(tab.id, el)"
+                    :model-value="tab.content"
+                    :file-name="tab.title"
+                    :language="tab.language"
+                    :pinned="tab.pinned"
+                    :readonly="tab.isLargePreview"
+                    :line-ending="tab.lineEnding || (tab.content.includes('\r\n') ? 'CRLF' : 'LF')"
+                    class="flex-1 h-full min-h-0 min-w-0"
+                    @update:model-value="(val) => handleContentChange(tab.id, val)"
+                    @save="saveActiveFile"
+                    @close-tab="removeTab(tab.id)"
+                    @cursor-change="(stats) => handleCursorChange(tab.id, stats)"
+                    @scroll-ratio="(ratio) => handleEditorScrollRatio(tab.id, ratio)"
+                />
+
+                <PreviewPane
+                    v-if="isActivePreviewOpen && activePreviewMode"
+                    :ref="setPreviewPaneRef"
+                    :content="tab.content"
+                    :mode="activePreviewMode"
+                    :title="tab.title"
+                    :sync-scroll="previewSyncScroll"
+                    @toggle-sync-scroll="previewSyncScroll = !previewSyncScroll"
+                    @scroll-ratio="handlePreviewScrollRatio"
+                    @close="closeActivePreview"
+                />
+              </div>
 
             </template>
           </TabsContent>

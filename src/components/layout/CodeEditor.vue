@@ -56,6 +56,9 @@ import { useAppSettings } from '@/composables/useAppSettings'
 import { transformTextCase, type CaseTransformMode } from '@/utils/textTools'
 import { EDITOR_LIGHT_MODE_SIZE } from '@/utils/fileLimits'
 
+let isProgrammaticScroll = false
+let scrollUnlockRaf = 0
+
 export interface CursorStats {
   line: number
   col: number
@@ -88,6 +91,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
   (e: 'cursor-change', stats: CursorStats): void
+  (e: 'scroll-ratio', ratio: number): void
   (e: 'save'): void
   (e: 'close-tab'): void
 }>()
@@ -107,8 +111,9 @@ const whitespaceCompartment = new Compartment()
 
 const buildFontTheme = (fontFamily: string, fontSize: number): Extension =>
     EditorView.theme({
-      '&': { height: '100%', fontSize: `${fontSize}px` },
+      '&': { height: '100%', maxHeight: '100%', fontSize: `${fontSize}px` },
       '.cm-scroller': {
+        height: '100%',
         overflow: 'auto',
         fontFamily
       },
@@ -188,7 +193,6 @@ const initEditor = () => {
     })
   ]
 
-
   view = new EditorView({
     state: EditorState.create({
       doc: docText,
@@ -199,8 +203,25 @@ const initEditor = () => {
   emitCursorStats(view)
 }
 
-onMounted(() => initEditor())
-onBeforeUnmount(() => view?.destroy())
+const handleContainerScroll = (e: Event) => {
+  if (isProgrammaticScroll || !view) return
+  const target = e.target instanceof HTMLElement ? e.target : view.scrollDOM
+  const maxScroll = target.scrollHeight - target.clientHeight
+  if (maxScroll <= 0) return
+  const ratio = target.scrollTop / maxScroll
+  emit('scroll-ratio', Math.min(1, Math.max(0, ratio)))
+}
+
+onMounted(() => {
+  initEditor()
+  editorContainer.value?.addEventListener('scroll', handleContainerScroll, { capture: true, passive: true })
+})
+
+onBeforeUnmount(() => {
+  editorContainer.value?.removeEventListener('scroll', handleContainerScroll, { capture: true })
+  view?.destroy()
+})
+
 
 watch(() => props.language, () => initEditor())
 
@@ -358,10 +379,25 @@ const deleteLines = () => {
   view.focus()
 }
 
+const setScrollRatio = (ratio: number) => {
+  if (!view) return
+  const el = view.scrollDOM
+  const maxScroll = el.scrollHeight - el.clientHeight
+  if (maxScroll <= 0) return
+  isProgrammaticScroll = true
+  el.scrollTop = Math.min(1, Math.max(0, ratio)) * maxScroll
+  if (scrollUnlockRaf) cancelAnimationFrame(scrollUnlockRaf)
+  scrollUnlockRaf = requestAnimationFrame(() => {
+    isProgrammaticScroll = false
+    scrollUnlockRaf = 0
+  })
+}
+
+
 defineExpose({
   focus, undo, redo, cut, copy, paste, selectAll, transformCase, duplicateLines, deleteLines, goToLine,
   getSelectedText,
-  refreshLayout,
+  refreshLayout, setScrollRatio,
   syncSearchQuery: (opts: SearchOptions) => syncCmSearchQuery(view, opts),
   execFindNext: (opts: SearchOptions) => cmFindNext(view, opts),
   execFindPrev: (opts: SearchOptions) => cmFindPrev(view, opts),
@@ -377,7 +413,7 @@ defineExpose({
 <template>
   <ContextMenu @update:open="handleContextMenuOpen">
 
-    <ContextMenuTrigger class="block h-full w-full overflow-hidden">
+    <ContextMenuTrigger class="block h-full flex-1 min-w-0 overflow-hidden">
       <div
           ref="editorContainer"
           :data-show-whitespace="appSettings.showWhitespace ? 'true' : undefined"

@@ -48,7 +48,8 @@ export default defineConfig(({ command }) => {
         "@codemirror/lang-markdown",
         "@codemirror/lang-xml",
         "@codemirror/lang-yaml",
-        "@codemirror/legacy-modes/mode/properties"
+        "@codemirror/legacy-modes/mode/properties",
+        "marked"
       ]
     },
     build: {

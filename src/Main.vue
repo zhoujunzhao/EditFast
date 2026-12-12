@@ -114,6 +114,10 @@ const handleKeydown = (e: KeyboardEvent) => {
         e.preventDefault()
         if (isEditableTab.value) middleEditRef.value?.transformActiveCase('invert')
         return
+      }else if (key === 'p') {
+        e.preventDefault()
+        middleEditRef.value?.toggleActivePreview()
+        return
       }
     }
 
@@ -182,6 +186,7 @@ onUnmounted(() => {
           :is-large-preview="!!activeTabInfo?.isLargePreview"
           :current-language="activeTabInfo?.language || 'plaintext'"
           :is-compare-mode="!!middleEditRef?.isCompareMode"
+          :can-preview="!!middleEditRef?.canPreviewActive"
           @new-file="middleEditRef?.createNewTab()"
           @open-file="middleEditRef?.openFile()"
           @save-file="middleEditRef?.saveActiveFile()"
@@ -207,11 +212,15 @@ onUnmounted(() => {
           @delete-lines="middleEditRef?.deleteActiveLines()"
           @toggle-compare="middleEditRef?.toggleCompareMode()"
           @go-to-line="goToLineOpen = true"
+          @toggle-preview="middleEditRef?.toggleActivePreview()"
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"
           :is-large-preview="!!activeTabInfo?.isLargePreview"
           :has-dirty-tabs="!!middleEditRef?.hasDirtyTabs"
+          :is-compare-mode="!!middleEditRef?.isCompareMode"
+          :can-preview="!!middleEditRef?.canPreviewActive"
+          :is-preview-open="!!middleEditRef?.isActivePreviewOpen"
           @new-file="middleEditRef?.createNewTab()"
           @open-file="middleEditRef?.openFile()"
           @save-file="middleEditRef?.saveActiveFile()"
@@ -220,8 +229,8 @@ onUnmounted(() => {
           @redo="middleEditRef?.redoActive()"
           @find="openFindDialog(false)"
           @replace="openFindDialog(true)"
-          :is-compare-mode="!!middleEditRef?.isCompareMode"
           @toggle-compare="middleEditRef?.toggleCompareMode()"
+          @toggle-preview="middleEditRef?.toggleActivePreview()"
       />
     </header>
 

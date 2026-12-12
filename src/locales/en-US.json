@@ -201,6 +201,14 @@
     "diffHighlight": "Diff Highlight",
     "syncScroll": "Sync Scroll",
     "exitCompare": "Exit Compare"
+  },
+  "preview": {
+    "btnLabel": "Preview",
+    "toggleTip": "Split Live Preview",
+    "htmlTitle": "HTML Live Preview",
+    "mdTitle": "Markdown Live Preview",
+    "refresh": "Refresh Preview",
+    "close": "Close Preview"
   }
 
 }

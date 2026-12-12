@@ -200,5 +200,14 @@
     "diffHighlight": "差异高亮",
     "syncScroll": "同步滚动",
     "exitCompare": "退出对比"
+  },
+  "preview": {
+    "btnLabel": "预览",
+    "toggleTip": "实时分屏预览",
+    "htmlTitle": "HTML 实时预览",
+    "mdTitle": "Markdown 实时预览",
+    "refresh": "强制刷新预览",
+    "close": "关闭预览"
   }
+
 }
