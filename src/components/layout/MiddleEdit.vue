@@ -36,6 +36,47 @@ const compareRightTabId = ref('')
 
 const previewTabIds = ref<Set<string>>(new Set())
 const previewSyncScroll = ref(true)
+const previewSplitPercent = ref(50)
+const isResizingPreview = ref(false)
+
+const startResizePreview = (e: PointerEvent) => {
+  e.preventDefault()
+  const handle = e.currentTarget as HTMLElement | null
+  const container = handle?.parentElement
+  if (!handle || !container) return
+
+  handle.setPointerCapture(e.pointerId)
+  isResizingPreview.value = true
+
+  const onPointerMove = (moveEvent: PointerEvent) => {
+    const rect = container.getBoundingClientRect()
+    if (rect.width <= 0) return
+    const ratio = ((moveEvent.clientX - rect.left) / rect.width) * 100
+    previewSplitPercent.value = Math.min(80, Math.max(20, Number(ratio.toFixed(1))))
+    if (activeTab.value) editorRefs.get(activeTab.value)?.refreshLayout()
+  }
+
+  const onPointerUp = (upEvent: PointerEvent) => {
+    if (handle.hasPointerCapture(upEvent.pointerId)) {
+      handle.releasePointerCapture(upEvent.pointerId)
+    }
+    isResizingPreview.value = false
+    handle.removeEventListener('pointermove', onPointerMove)
+    handle.removeEventListener('pointerup', onPointerUp)
+    if (activeTab.value) editorRefs.get(activeTab.value)?.refreshLayout()
+  }
+
+  handle.addEventListener('pointermove', onPointerMove)
+  handle.addEventListener('pointerup', onPointerUp)
+}
+
+const resetPreviewSplit = () => {
+  previewSplitPercent.value = 50
+  requestAnimationFrame(() => {
+    if (activeTab.value) editorRefs.get(activeTab.value)?.refreshLayout()
+  })
+}
+
 
 let previewPaneInstance: InstanceType<typeof PreviewPane> | null = null
 const setPreviewPaneRef = (el: any) => {
@@ -415,34 +456,52 @@ watch(activeTab, () => {
               </div>
 
               <div class="flex-1 flex min-h-0 h-full w-full overflow-hidden">
-                <CodeEditor
-                    :key="tab.id"
-                    :ref="(el) => setEditorRef(tab.id, el)"
-                    :model-value="tab.content"
-                    :file-name="tab.title"
-                    :language="tab.language"
-                    :pinned="tab.pinned"
-                    :readonly="tab.isLargePreview"
-                    :line-ending="tab.lineEnding || (tab.content.includes('\r\n') ? 'CRLF' : 'LF')"
-                    class="flex-1 h-full min-h-0 min-w-0"
-                    @update:model-value="(val) => handleContentChange(tab.id, val)"
-                    @save="saveActiveFile"
-                    @close-tab="removeTab(tab.id)"
-                    @cursor-change="(stats) => handleCursorChange(tab.id, stats)"
-                    @scroll-ratio="(ratio) => handleEditorScrollRatio(tab.id, ratio)"
-                />
+                <div
+                    :style="isActivePreviewOpen ? { width: `${previewSplitPercent}%`, flex: 'none' } : undefined"
+                    :class="isActivePreviewOpen ? '' : 'flex-1'"
+                    class="h-full min-h-0 min-w-0 overflow-hidden flex flex-col"
+                >
+                  <CodeEditor
+                      :key="tab.id"
+                      :ref="(el) => setEditorRef(tab.id, el)"
+                      :model-value="tab.content"
+                      :file-name="tab.title"
+                      :language="tab.language"
+                      :pinned="tab.pinned"
+                      :readonly="tab.isLargePreview"
+                      :line-ending="tab.lineEnding || (tab.content.includes('\r\n') ? 'CRLF' : 'LF')"
+                      class="flex-1 h-full min-h-0 min-w-0"
+                      @update:model-value="(val) => handleContentChange(tab.id, val)"
+                      @save="saveActiveFile"
+                      @close-tab="removeTab(tab.id)"
+                      @cursor-change="(stats) => handleCursorChange(tab.id, stats)"
+                      @scroll-ratio="(ratio) => handleEditorScrollRatio(tab.id, ratio)"
+                  />
+                </div>
 
-                <PreviewPane
-                    v-if="isActivePreviewOpen && activePreviewMode"
-                    :ref="setPreviewPaneRef"
-                    :content="tab.content"
-                    :mode="activePreviewMode"
-                    :title="tab.title"
-                    :sync-scroll="previewSyncScroll"
-                    @toggle-sync-scroll="previewSyncScroll = !previewSyncScroll"
-                    @scroll-ratio="handlePreviewScrollRatio"
-                    @close="closeActivePreview"
-                />
+                <template v-if="isActivePreviewOpen && activePreviewMode">
+                  <div
+                      role="separator"
+                      aria-orientation="vertical"
+                      class="w-1.5 shrink-0 cursor-col-resize bg-border/60 hover:bg-primary/60 active:bg-primary transition-colors z-10"
+                      :class="isResizingPreview ? 'bg-primary' : ''"
+                      @pointerdown="startResizePreview"
+                      @dblclick="resetPreviewSplit"
+                  />
+
+                  <PreviewPane
+                      :ref="setPreviewPaneRef"
+                      :content="tab.content"
+                      :mode="activePreviewMode"
+                      :title="tab.title"
+                      :sync-scroll="previewSyncScroll"
+                      :class="isResizingPreview ? 'pointer-events-none select-none' : ''"
+                      class="flex-1 h-full min-h-0 min-w-0"
+                      @toggle-sync-scroll="previewSyncScroll = !previewSyncScroll"
+                      @scroll-ratio="handlePreviewScrollRatio"
+                      @close="closeActivePreview"
+                  />
+                </template>
               </div>
 
             </template>

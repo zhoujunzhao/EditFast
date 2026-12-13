@@ -40,6 +40,85 @@ let mergeView: MergeView | null = null
 let leftView: EditorView | null = null
 let rightView: EditorView | null = null
 let isSyncingScroll = false
+const leftPanePercent = ref(50)
+const isResizingCompare = ref(false)
+
+const applyCompareSplitWidth = (percent: number) => {
+  leftPanePercent.value = percent
+  const container = containerRef.value
+  if (!container) return
+
+  // 差异高亮模式 (MergeView)
+  const mergeEditors = container.querySelectorAll<HTMLElement>('.cm-mergeViewEditors > .cm-mergeViewEditor')
+  if (mergeEditors.length === 2) {
+    mergeEditors[0].style.setProperty('flex', 'none', 'important')
+    mergeEditors[0].style.setProperty('width', `${percent}%`, 'important')
+    mergeEditors[1].style.setProperty('flex', '1 1 0%', 'important')
+    mergeEditors[1].style.setProperty('width', 'auto', 'important')
+    mergeEditors[1].style.setProperty('min-width', '0', 'important')
+  }
+
+  // 普通并排模式
+  const plainLeft = container.querySelector<HTMLElement>('.compare-left-pane')
+  if (plainLeft) {
+    plainLeft.style.setProperty('flex', 'none', 'important')
+    plainLeft.style.setProperty('width', `${percent}%`, 'important')
+  }
+}
+
+const startResizeCompare = (e: PointerEvent) => {
+  e.preventDefault()
+  const handle = e.currentTarget as HTMLElement | null
+  const container = containerRef.value
+  if (!handle || !container) return
+
+  handle.setPointerCapture(e.pointerId)
+  isResizingCompare.value = true
+
+  const onPointerMove = (moveEvent: PointerEvent) => {
+    const rect = container.getBoundingClientRect()
+    if (rect.width <= 0) return
+    const ratio = ((moveEvent.clientX - rect.left) / rect.width) * 100
+    const clamped = Math.min(80, Math.max(20, Number(ratio.toFixed(1))))
+    applyCompareSplitWidth(clamped)
+  }
+
+  const onPointerUp = (upEvent: PointerEvent) => {
+    if (handle.hasPointerCapture(upEvent.pointerId)) {
+      handle.releasePointerCapture(upEvent.pointerId)
+    }
+    isResizingCompare.value = false
+    handle.removeEventListener('pointermove', onPointerMove)
+    handle.removeEventListener('pointerup', onPointerUp)
+    mergeView?.a.requestMeasure()
+    mergeView?.b.requestMeasure()
+    leftView?.requestMeasure()
+    rightView?.requestMeasure()
+  }
+
+  handle.addEventListener('pointermove', onPointerMove)
+  handle.addEventListener('pointerup', onPointerUp)
+}
+
+const resetCompareSplit = () => {
+  applyCompareSplitWidth(50)
+  requestAnimationFrame(() => {
+    mergeView?.a.requestMeasure()
+    mergeView?.b.requestMeasure()
+    leftView?.requestMeasure()
+    rightView?.requestMeasure()
+  })
+}
+
+const createResizerHandle = () => {
+  const handle = document.createElement('div')
+  handle.setAttribute('role', 'separator')
+  handle.className = 'w-1.5 shrink-0 cursor-col-resize bg-border/60 hover:bg-primary/60 active:bg-primary transition-colors z-10'
+  handle.addEventListener('pointerdown', startResizeCompare)
+  handle.addEventListener('dblclick', resetCompareSplit)
+  return handle
+}
+
 
 const leftTab = computed(() => props.tabs.find(item => item.id === leftTabId.value) || null)
 const rightTab = computed(() => props.tabs.find(item => item.id === rightTabId.value) || null)
@@ -178,16 +257,22 @@ const initCompareViews = () => {
       collapseUnchanged: { margin: 3, minSize: 4 },
       gutter: true
     })
+    const editorsRow = containerRef.value.querySelector('.cm-mergeViewEditors')
+    const editorBoxes = editorsRow?.querySelectorAll(':scope > .cm-mergeViewEditor')
+    if (editorsRow && editorBoxes && editorBoxes.length === 2) {
+      editorsRow.insertBefore(createResizerHandle(), editorBoxes[1])
+    }
     attachScrollSync(mergeView.a, mergeView.b)
     updateChunkCount()
   } else {
     const wrapper = document.createElement('div')
-    wrapper.className = 'flex h-full w-full divide-x divide-border overflow-hidden'
+    wrapper.className = 'flex h-full w-full overflow-hidden'
     const leftPane = document.createElement('div')
-    leftPane.className = 'flex-1 h-full min-w-0 overflow-hidden'
+    leftPane.className = 'compare-left-pane h-full min-w-0 overflow-hidden'
     const rightPane = document.createElement('div')
     rightPane.className = 'flex-1 h-full min-w-0 overflow-hidden'
     wrapper.appendChild(leftPane)
+    wrapper.appendChild(createResizerHandle())
     wrapper.appendChild(rightPane)
     containerRef.value.appendChild(wrapper)
 
@@ -207,6 +292,7 @@ const initCompareViews = () => {
     })
     attachScrollSync(leftView, rightView)
   }
+  applyCompareSplitWidth(leftPanePercent.value)
 }
 
 const jumpPrevDiff = () => {
@@ -333,7 +419,9 @@ onBeforeUnmount(() => destroyViews())
     <!-- 双视图编辑器容器 -->
     <div
         ref="containerRef"
-        class="flex-1 min-h-0 w-full overflow-hidden select-text [&_.cm-mergeView]:h-full [&_.cm-mergeView]:min-h-0 [&_.cm-mergeViewEditors]:h-full [&_.cm-mergeViewEditors]:min-h-0 [&_.cm-mergeViewEditor]:h-full [&_.cm-mergeViewEditor]:min-h-0 [&_.cm-editor]:h-full [&_.cm-editor]:min-h-0"
+        :style="{ '--compare-left-w': `${leftPanePercent}%` }"
+        :class="isResizingCompare ? 'select-none' : 'select-text'"
+        class="flex-1 min-h-0 w-full overflow-hidden [&_.cm-mergeView]:h-full [&_.cm-mergeView]:min-h-0 [&_.cm-mergeViewEditors]:flex! [&_.cm-mergeViewEditors]:h-full [&_.cm-mergeViewEditors]:min-h-0 [&_.cm-mergeViewEditor]:h-full [&_.cm-mergeViewEditor]:min-h-0 [&_.cm-mergeViewEditor:first-child]:flex-none! [&_.cm-mergeViewEditor:first-child]:w-[var(--compare-left-w)]! [&_.cm-mergeViewEditor:last-child]:flex-1! [&_.cm-mergeViewEditor:last-child]:min-w-0! [&_.compare-left-pane]:flex-none! [&_.compare-left-pane]:w-[var(--compare-left-w)]! [&_.cm-editor]:h-full [&_.cm-editor]:min-h-0"
     />
 
   </div>

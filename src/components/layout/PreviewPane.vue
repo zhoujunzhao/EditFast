@@ -130,8 +130,8 @@ const handleMarkdownClick = async (e: MouseEvent) => {
 </script>
 
 <template>
-  <div class="flex flex-col h-full min-h-0 min-w-0 flex-1 border-l border-border bg-background overflow-hidden">
-    <!-- 顶部预览工具条 -->
+  <div class="flex flex-col h-full min-h-0 min-w-0 border-l border-border bg-background overflow-hidden">
+  <!-- 顶部预览工具条 -->
     <div class="shrink-0 flex h-8 items-center justify-between border-b border-border bg-muted/40 px-3 text-xs">
       <div class="flex items-center gap-1.5 text-muted-foreground min-w-0">
         <Eye class="h-3.5 w-3.5 text-primary shrink-0" />
