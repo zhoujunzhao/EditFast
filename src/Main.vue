@@ -15,6 +15,8 @@ import { useWindowLifecycle } from '@/composables/useWindowLifecycle'
 import { invoke } from '@tauri-apps/api/core'
 import UpdateDialog, { type UpdateCheckResult } from '@/components/layout/UpdateDialog.vue'
 import GoToLineDialog from '@/components/layout/GoToLineDialog.vue'
+import DevToolsDialog from '@/components/layout/DevToolsDialog.vue'
+
 
 const matchListResult = ref<{ items: MatchLineItem[]; truncated: boolean }>({ items: [], truncated: false })
 
@@ -40,6 +42,16 @@ const isEditableTab = computed(() => Boolean(activeTabInfo.value && !activeTabIn
 const updateOpen = ref(false)
 const silentUpdateResult = ref<UpdateCheckResult | null>(null)
 let silentUpdateTimer: ReturnType<typeof setTimeout> | null = null
+const devToolsOpen = ref(false)
+const devToolsTab = ref<'timestamp' | 'uuid' | 'hash'>('timestamp')
+const devToolsInitialText = ref('')
+
+
+const openDevToolsDialog = (tab: 'timestamp' | 'uuid' | 'hash') => {
+  devToolsInitialText.value = middleEditRef.value?.getActiveSelectedText() || ''
+  devToolsTab.value = tab
+  devToolsOpen.value = true
+}
 
 const openManualUpdateDialog = () => {
   silentUpdateResult.value = null
@@ -213,6 +225,7 @@ onUnmounted(() => {
           @toggle-compare="middleEditRef?.toggleCompareMode()"
           @go-to-line="goToLineOpen = true"
           @toggle-preview="middleEditRef?.toggleActivePreview()"
+          @open-devtools="openDevToolsDialog"
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"
@@ -290,6 +303,7 @@ onUnmounted(() => {
         :total-lines="middleEditRef?.cursorStats?.totalLines || 1"
         @jump-line="(line) => middleEditRef?.goToActiveLine(line)"
     />
+    <dev-tools-dialog v-model:open="devToolsOpen" v-model:tab="devToolsTab" :initial-text="devToolsInitialText" />
 
   </div>
 </template>

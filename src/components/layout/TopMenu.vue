@@ -7,7 +7,8 @@ import {
   RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, Search, Replace,
   Braces, Minimize2, Binary, Link2, Languages, LogOut,
   CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
-  Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye
+  Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye,
+  Clock, Fingerprint, Hash
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -60,6 +61,7 @@ const emit = defineEmits<{
   (e: 'toggle-compare'): void
   (e: 'go-to-line'): void
   (e: 'toggle-preview'): void
+  (e: 'open-devtools', tab: 'timestamp' | 'uuid' | 'hash'): void
 }>()
 
 const { t, locale } = useI18n()
@@ -273,6 +275,19 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
           <MenubarItem @click="emit('open-codec', 'url')">
             <Link2 />{{ t('topMenu.tools.urlTool') }}
           </MenubarItem>
+          <MenubarSeparator />
+
+          <MenubarItem @click="emit('open-devtools', 'timestamp')">
+            <Clock /> {{ t('topMenu.tools.timestampTool') }}
+          </MenubarItem>
+          <MenubarItem @click="emit('open-devtools', 'uuid')">
+            <Fingerprint /> {{ t('topMenu.tools.uuidTool') }}
+          </MenubarItem>
+          <MenubarItem @click="emit('open-devtools', 'hash')">
+            <Hash /> {{ t('topMenu.tools.hashTool') }}
+          </MenubarItem>
+          <MenubarSeparator />
+
           <MenubarItem :disabled="!hasActiveTab" @click="emit('toggle-compare')"><Columns2 /> {{ t('compare.toggleTip') }}</MenubarItem>
           <MenubarItem :disabled="!canPreview" @click="emit('toggle-preview')">
             <Eye /> {{ t('preview.toggleTip') }} <MenubarShortcut>Ctrl+Shift+P</MenubarShortcut>
