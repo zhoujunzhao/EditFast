@@ -1,3 +1,5 @@
+import { unlink } from 'node:fs/promises'
+
 const rawArgs = Bun.argv.slice(2)
 const shouldBuildWin = rawArgs.includes('--build-win')
 const shouldTag = rawArgs.includes('--tag')
@@ -38,7 +40,7 @@ function buildGroupedChangelog(rawSubjects: string[]): string {
       continue
     }
 
-    // 匹配 修复 / fix / bugfix
+    // 匹配 修复 / 修正 / fix / bugfix
     const fixMatch = line.match(/^(?:修复|修正|fix|bugfix)(?:\([^)]+\))?[:：]\s*(.+)$/i)
     if (fixMatch) {
       groups.fixed.push(`- ${fixMatch[1].trim()}`)
@@ -153,7 +155,14 @@ if (shouldTag) {
     Bun.spawnSync(['git', 'add', 'src-tauri/Cargo.lock'])
   }
   runCmd(['git', 'commit', '-m', `chore: release ${tagName}`], 'git commit 失败（请确认工作区有变更或已配置 git 用户信息）')
-  runCmd(['git', 'tag', '-a', tagName, '-m', tagMessage], `创建标签 ${tagName} 失败（可能标签已存在）`)
+
+  const tagMsgFile = '.git/TAG_RELEASE_MSG'
+  await Bun.write(tagMsgFile, tagMessage)
+  try {
+    runCmd(['git', 'tag', '-a', tagName, '-F', tagMsgFile], `创建标签 ${tagName} 失败（可能标签已存在）`)
+  } finally {
+    await unlink(tagMsgFile).catch(() => {})
+  }
   console.log(`🏷️  已创建 Git 标签: ${tagName}`)
 
   if (shouldPush) {

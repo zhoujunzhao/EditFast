@@ -28,10 +28,10 @@ jobs:
             $latestTag = "${{ github.ref_name }}"
           }
           $notes = (git for-each-ref "refs/tags/$latestTag" --format="%(contents)") -join "`n"
+          $notes = ($notes -replace "^Release\s+v[^\r\n]+\r?\n*", "").Trim()
           if ([string]::IsNullOrWhiteSpace($notes)) {
             $notes = "Release $latestTag"
           }
-          $notes = $notes.Trim()
           Write-Host "=== Latest Tag ($latestTag) Release Notes ==="
           Write-Host $notes
           Set-Content -Path "RELEASE_NOTES.md" -Value $notes -Encoding UTF8
