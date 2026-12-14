@@ -17,17 +17,24 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      - name: Read Tag Release Notes
-        id: tag_notes
+      - name: Extract Latest Tag Message
         shell: pwsh
         run: |
-          $notes = git tag -l --format='%(contents)' ${{ github.ref_name }}
-          if (-not $notes) { $notes = "Release ${{ github.ref_name }}" }
-          $eof = "EOF_$([guid]::NewGuid().ToString('N'))"
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "notes<<$eof"
-          Add-Content -Path $env:GITHUB_OUTPUT -Value $notes
-          Add-Content -Path $env:GITHUB_OUTPUT -Value $eof
+          git fetch --tags --force
+          $latestTag = git tag -l --sort=-creatordate 'v*.*.*' | Select-Object -First 1
+          if (-not $latestTag) {
+            $latestTag = "${{ github.ref_name }}"
+          }
+          $notes = (git for-each-ref "refs/tags/$latestTag" --format="%(contents)") -join "`n"
+          if ([string]::IsNullOrWhiteSpace($notes)) {
+            $notes = "Release $latestTag"
+          }
+          $notes = $notes.Trim()
+          Write-Host "=== Latest Tag ($latestTag) Release Notes ==="
+          Write-Host $notes
+          Set-Content -Path "RELEASE_NOTES.md" -Value $notes -Encoding UTF8
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -54,7 +61,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: src-tauri/target/x86_64-pc-windows-msvc/release/EditFast.exe
-          body: ${{ steps.tag_notes.outputs.notes }}
+          body_path: RELEASE_NOTES.md
           draft: false
           prerelease: false
         env:
