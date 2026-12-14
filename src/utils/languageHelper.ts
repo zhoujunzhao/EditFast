@@ -255,3 +255,39 @@ export function detectExtensionByContent(content: string): string {
 
   return '.txt'
 }
+export function detectLanguageByContent(content: string): EditorLanguage {
+  const ext = detectExtensionByContent(content)
+  switch (ext) {
+    case '.html':
+      return 'html'
+    case '.js':
+      return 'javascript'
+    case '.ts':
+      return 'typescript'
+    case '.java':
+      return 'java'
+    case '.py':
+      return 'python'
+    case '.go':
+      return 'go'
+    case '.rs':
+      return 'rust'
+    case '.cpp':
+      return 'cpp'
+    case '.sql':
+      return 'sql'
+    case '.json':
+      return 'json'
+    case '.xml':
+    case '.svg':
+      return 'xml'
+    case '.yaml':
+      return 'yaml'
+    case '.md':
+      return 'markdown'
+    case '.properties':
+      return 'properties'
+    default:
+      return 'plaintext'
+  }
+}

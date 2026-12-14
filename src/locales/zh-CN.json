@@ -102,7 +102,9 @@
       "generate": "重新生成",
       "copyAll": "复制全部",
       "hashInputLabel": "输入要计算哈希的文本（UTF-8）：",
-      "hashPlaceholder": "在此输入或粘贴文本，实时计算 MD5 与 SHA-256..."
+      "hashPlaceholder": "在此输入或粘贴文本，实时计算 MD5 与 SHA-256...",
+      "formatCode": "格式化代码",
+      "formatError": "代码格式化失败：\n{error}"
 
     },
     "setting": {
@@ -120,7 +122,12 @@
       "winContextMenu": "添加到Windows右键菜单",
       "winContextMenuLabel": "使用EditFast打开",
       "winContextMenuAdded": "已成功添加到Windows右键菜单",
-      "winContextMenuRemoved": "已从Windows右键菜单移除"
+      "winContextMenuRemoved": "已从Windows右键菜单移除",
+      "languageIndent": "语言缩进风格",
+      "indent2Spaces": "2 个空格",
+      "indent4Spaces": "4 个空格",
+      "indentTab": "Tab 制表符"
+
     },
     "about": {
       "self": "关于",

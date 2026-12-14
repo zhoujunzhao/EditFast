@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Sun, Moon, Minus, Plus, RotateCcw } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,20 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useAppSettings } from '@/composables/useAppSettings'
 import DraggableDialog from './DraggableDialog.vue'
+import { LANGUAGE_OPTIONS, type EditorLanguage } from '@/utils/languageHelper'
+import type { IndentStyle } from '@/utils/tabCache'
+
+const selectedIndentLang = ref<EditorLanguage>('plaintext')
+
+const currentLangIndent = computed<IndentStyle>({
+  get: () => appSettings.languageIndents?.[selectedIndentLang.value] || '2',
+  set: (val) => {
+    if (!appSettings.languageIndents) appSettings.languageIndents = {}
+    appSettings.languageIndents[selectedIndentLang.value] = val
+    emit('change')
+  }
+})
+
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{
@@ -139,6 +153,39 @@ const changeFontSize = (delta: number) => {
               @update:model-value="(val: boolean | 'indeterminate') => (appSettings.showWhitespace = val === true)"
           />
         </div>
+
+        <!-- 按语言配置缩进风格 -->
+        <div class="space-y-2 pt-2 border-t border-border/60">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium text-foreground shrink-0">{{ t('topMenu.setting.languageIndent') }}</span>
+            <div class="flex items-center gap-1.5">
+              <NativeSelect v-model="selectedIndentLang" class="h-7 w-32 rounded-none text-xs py-1">
+                <NativeSelectOption v-for="lang in LANGUAGE_OPTIONS" :key="lang.value" :value="lang.value">
+                  {{ lang.label }}
+                </NativeSelectOption>
+              </NativeSelect>
+              <NativeSelect v-model="currentLangIndent" class="h-7 w-28 rounded-none text-xs py-1">
+                <NativeSelectOption value="2">{{ t('topMenu.setting.indent2Spaces') }}</NativeSelectOption>
+                <NativeSelectOption value="4">{{ t('topMenu.setting.indent4Spaces') }}</NativeSelectOption>
+                <NativeSelectOption value="tab">{{ t('topMenu.setting.indentTab') }}</NativeSelectOption>
+              </NativeSelect>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1 pt-0.5">
+            <button
+                v-for="lang in LANGUAGE_OPTIONS"
+                :key="lang.value"
+                type="button"
+                @click="selectedIndentLang = lang.value"
+                :class="selectedIndentLang === lang.value ? 'border-primary bg-primary/15 text-primary' : 'border-border bg-muted/30 text-muted-foreground hover:text-foreground'"
+                class="border px-1.5 py-0.5 text-[10px] font-mono transition-colors cursor-pointer"
+            >
+              {{ lang.label }}: {{ (appSettings.languageIndents?.[lang.value] || '2') === 'tab' ? 'Tab' : `${appSettings.languageIndents?.[lang.value] || '2'}sp` }}
+            </button>
+          </div>
+        </div>
+
 
       </div>
 

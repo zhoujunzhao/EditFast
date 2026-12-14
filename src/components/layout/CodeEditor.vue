@@ -2,6 +2,7 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EditorView, basicSetup } from 'codemirror'
+import { indentUnit } from '@codemirror/language'
 import { EditorState, Compartment, Prec, type Extension } from '@codemirror/state'
 import { keymap, rectangularSelection, crosshairCursor, highlightWhitespace } from '@codemirror/view'
 import {
@@ -52,9 +53,11 @@ import {
   getLanguageExtensionById,
   type EditorLanguage
 } from '@/utils/languageHelper'
-import { useAppSettings } from '@/composables/useAppSettings'
+import { useAppSettings, resolveIndentForLanguage } from '@/composables/useAppSettings'
 import { transformTextCase, type CaseTransformMode } from '@/utils/textTools'
 import { EDITOR_LIGHT_MODE_SIZE } from '@/utils/fileLimits'
+import { formatCodeSmart } from '@/utils/codeFormatter'
+
 
 let isProgrammaticScroll = false
 let scrollUnlockRaf = 0
@@ -67,6 +70,14 @@ export interface CursorStats {
 }
 
 export type { SearchOptions, MatchLineItem }
+
+const indentCompartment = new Compartment()
+
+const buildIndentExtension = (lang: EditorLanguage): Extension => {
+  const style = resolveIndentForLanguage(lang)
+  const unit = style === 'tab' ? '\t' : style === '4' ? '    ' : '  '
+  return [indentUnit.of(unit), EditorState.tabSize.of(style === '2' ? 2 : 4)]
+}
 
 const goToLine = (lineNumber: number) => {
   if (!view) return
@@ -183,6 +194,7 @@ const initEditor = () => {
     themeCompartment.of(buildThemeExtension(appSettings.theme)),
     fontCompartment.of(buildFontTheme(appSettings.fontFamily, appSettings.fontSize)),
     whitespaceCompartment.of(buildWhitespaceExtension(appSettings.showWhitespace, isLargeFile)),
+    indentCompartment.of(buildIndentExtension(resolvedLang)),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
         emit('update:modelValue', update.state.doc.toString())
@@ -211,6 +223,18 @@ const handleContainerScroll = (e: Event) => {
   const ratio = target.scrollTop / maxScroll
   emit('scroll-ratio', Math.min(1, Math.max(0, ratio)))
 }
+
+watch(
+    () => appSettings.languageIndents,
+    () => {
+      if (!view) return
+      const resolvedLang = props.language || detectLanguageByFileName(props.fileName)
+      view.dispatch({
+        effects: indentCompartment.reconfigure(buildIndentExtension(resolvedLang))
+      })
+    },
+    { deep: true }
+)
 
 onMounted(() => {
   initEditor()
@@ -379,6 +403,27 @@ const deleteLines = () => {
   view.focus()
 }
 
+const formatCode = async (): Promise<'cli' | 'builtin' | null> => {
+  if (!view || props.readonly) return null
+  const resolvedLang = props.language || detectLanguageByFileName(props.fileName)
+  const { from, to } = view.state.selection.main
+  const hasSel = from !== to
+  const targetText = hasSel ? view.state.sliceDoc(from, to) : view.state.doc.toString()
+  if (!targetText.trim()) return null
+
+  const { formatted, engine } = await formatCodeSmart(targetText, resolvedLang)
+  if (formatted !== targetText) {
+    view.dispatch({
+      changes: hasSel
+          ? { from, to, insert: formatted }
+          : { from: 0, to: targetText.length, insert: formatted },
+      selection: hasSel ? { anchor: from, head: from + formatted.length } : undefined
+    })
+  }
+  view.focus()
+  return engine
+}
+
 const setScrollRatio = (ratio: number) => {
   if (!view) return
   const el = view.scrollDOM
@@ -397,7 +442,7 @@ const setScrollRatio = (ratio: number) => {
 defineExpose({
   focus, undo, redo, cut, copy, paste, selectAll, transformCase, duplicateLines, deleteLines, goToLine,
   getSelectedText,
-  refreshLayout, setScrollRatio,
+  refreshLayout, setScrollRatio,formatCode,
   syncSearchQuery: (opts: SearchOptions) => syncCmSearchQuery(view, opts),
   execFindNext: (opts: SearchOptions) => cmFindNext(view, opts),
   execFindPrev: (opts: SearchOptions) => cmFindPrev(view, opts),

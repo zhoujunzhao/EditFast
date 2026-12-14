@@ -5,6 +5,7 @@ import {
   Plus, X, ArrowUpDown, Loader2, Pin,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning
 } from '@lucide/vue'
+import { message } from '@tauri-apps/plugin-dialog'
 import CodeEditor, { type SearchOptions, type MatchLineItem, type CursorStats } from '@/components/layout/CodeEditor.vue'
 import TabContextMenu from '@/components/layout/TabContextMenu.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -238,6 +239,18 @@ const jumpToMatchRange = (from: number, to: number) => {
   if (activeTab.value) editorRefs.get(activeTab.value)?.jumpToMatchRange(from, to)
 }
 
+const formatActiveCode = async () => {
+  if (!activeTab.value) return
+  try {
+    await editorRefs.get(activeTab.value)?.formatCode()
+  } catch (e: any) {
+    await message(t('topMenu.tools.formatError', { error: e?.message || String(e) }), {
+      title: t('topMenu.tools.formatCode'),
+      kind: 'error'
+    })
+  }
+}
+
 defineExpose({
   currentTab, hasDirtyTabs, createNewTab: addTab, openFile,
   saveActiveFile, saveActiveFileAs, saveAllFiles,
@@ -252,6 +265,7 @@ defineExpose({
   collectAllMatches, jumpToMatchRange,setActiveLineEnding,
   cursorStats, goToActiveLine,
   canPreviewActive, isActivePreviewOpen, toggleActivePreview,
+  formatActiveCode,
 })
 
 const focusActiveEditor = async () => {

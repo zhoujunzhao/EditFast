@@ -103,8 +103,9 @@
       "generate": "Regenerate",
       "copyAll": "Copy All",
       "hashInputLabel": "Input text to hash (UTF-8):",
-      "hashPlaceholder": "Type or paste text to compute MD5 & SHA-256..."
-
+      "hashPlaceholder": "Type or paste text to compute MD5 & SHA-256...",
+      "formatCode": "Format Code",
+      "formatError": "Failed to format code:\n{error}"
     },
     "setting": {
       "self": "Settings",
@@ -121,7 +122,12 @@
       "winContextMenu": "Add to Windows Context Menu",
       "winContextMenuLabel": "Open with EditFast",
       "winContextMenuAdded": "Added to Windows context menu",
-      "winContextMenuRemoved": "Removed from Windows context menu"
+      "winContextMenuRemoved": "Removed from Windows context menu",
+      "languageIndent": "Language Indent",
+      "indent2Spaces": "2 Spaces",
+      "indent4Spaces": "4 Spaces",
+      "indentTab": "Tab"
+
     },
     "about": {
       "self": "About",

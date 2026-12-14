@@ -639,6 +639,50 @@ fn read_file_chunk(
     })
 }
 
+#[tauri::command]
+fn format_code_with_cli(language: String, code: String) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let (bin, args): (&str, Vec<&str>) = match language.as_str() {
+        "go" => ("gofmt", vec![]),
+        "rust" => ("rustfmt", vec!["--emit", "stdout"]),
+        "cpp" => ("clang-format", vec![]),
+        "python" => ("ruff", vec!["format", "-"]),
+        "java" => ("clang-format", vec!["--assume-filename=Main.java"]),
+        _ => return Err("NO_CLI_FOR_LANG".to_string()),
+    };
+
+    let mut cmd = Command::new(bin);
+    cmd.args(&args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW，防止闪出黑框
+    }
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|_| format!("CLI_NOT_FOUND:{}", bin))?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(code.as_bytes())
+            .map_err(|e| e.to_string())?;
+    }
+
+    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    if output.status.success() {
+        String::from_utf8(output.stdout).map_err(|e| e.to_string())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
 
@@ -725,7 +769,8 @@ pub fn run() {
             read_file_chunk,
             search_large_file,
             check_github_update,
-            download_and_install_update
+            download_and_install_update,
+            format_code_with_cli
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

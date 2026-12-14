@@ -8,7 +8,7 @@ import {
   Braces, Minimize2, Binary, Link2, Languages, LogOut,
   CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
   Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye,
-  Clock, Fingerprint, Hash
+  Clock, Fingerprint, Hash, Wand2
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -62,6 +62,7 @@ const emit = defineEmits<{
   (e: 'go-to-line'): void
   (e: 'toggle-preview'): void
   (e: 'open-devtools', tab: 'timestamp' | 'uuid' | 'hash'): void
+  (e: 'format-code'): void
 }>()
 
 const { t, locale } = useI18n()
@@ -262,6 +263,11 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
       <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.tools.self') }}</MenubarTrigger>
         <MenubarContent>
+          <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('format-code')">
+            <Wand2 /> {{ t('topMenu.tools.formatCode') }} <MenubarShortcut>Shift+Alt+F</MenubarShortcut>
+          </MenubarItem>
+          <MenubarSeparator />
+
           <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('format-json')">
             <Braces /> {{ t('topMenu.tools.formatJson') }}
           </MenubarItem>

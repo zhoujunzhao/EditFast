@@ -161,6 +161,14 @@ const handleKeydown = (e: KeyboardEvent) => {
       if (activeTabInfo.value) goToLineOpen.value = true
     }
   }
+
+  //代码格式化快捷键 Shift+Alt+F
+  if (e.shiftKey && e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'f') {
+    e.preventDefault()
+    if (isEditableTab.value) void middleEditRef.value?.formatActiveCode()
+    return
+  }
+
 }
 
 const handleJumpLargeHit = async (offset: number, opts: SearchOptions) => {
@@ -226,6 +234,7 @@ onUnmounted(() => {
           @go-to-line="goToLineOpen = true"
           @toggle-preview="middleEditRef?.toggleActivePreview()"
           @open-devtools="openDevToolsDialog"
+          @format-code="middleEditRef?.formatActiveCode()"
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"

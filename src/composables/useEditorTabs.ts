@@ -7,7 +7,7 @@ import { loadSessionFromTemp, removeTabTempFile, type TabItem } from '@/utils/ta
 import { useTabSession } from './useTabSession'
 import { useTabFileOps } from './useTabFileOps'
 import { useAppSettings } from './useAppSettings'
-import type { EditorLanguage } from '@/utils/languageHelper'
+import { detectLanguageByContent, type EditorLanguage } from '@/utils/languageHelper'
 
 export function useEditorTabs() {
   const { t } = useI18n()
@@ -97,6 +97,8 @@ export function useEditorTabs() {
     }
   }
 
+  const langDetectTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
   const removeTab = async (targetId: string, event?: MouseEvent) => {
     if (event) event.stopPropagation()
     const index = tabs.value.findIndex(item => item.id === targetId)
@@ -119,6 +121,10 @@ export function useEditorTabs() {
       }
     }
 
+    if (langDetectTimers.has(targetId)) {
+      clearTimeout(langDetectTimers.get(targetId)!)
+      langDetectTimers.delete(targetId)
+    }
     fileOps.watcher.stop(targetId)
     if (activeTab.value === targetId) {
       const nextTab = tabs.value[index + 1] || (index > 0 ? tabs.value[index - 1] : undefined)
@@ -171,11 +177,32 @@ export function useEditorTabs() {
     targetTab.content = val
     targetTab.isDirty = true
     session.cacheTabImmediately(targetTab, wasClean)
+
+    // 未命名草稿且未手动锁定语言时，防抖实时识别内容语法高亮
+    if (!targetTab.filePath && !targetTab.languageLocked) {
+      if (langDetectTimers.has(tabId)) clearTimeout(langDetectTimers.get(tabId)!)
+      const timer = setTimeout(() => {
+        langDetectTimers.delete(tabId)
+        const latestTab = tabs.value.find(item => item.id === tabId)
+        if (!latestTab || latestTab.filePath || latestTab.languageLocked) return
+        const detected = detectLanguageByContent(latestTab.content)
+        if (detected !== latestTab.language) {
+          latestTab.language = detected
+          void session.syncSession()
+        }
+      }, 300)
+      langDetectTimers.set(tabId, timer)
+    }
   }
 
   const setActiveLanguage = async (lang: EditorLanguage) => {
     if (!currentTab.value) return
+    if (langDetectTimers.has(currentTab.value.id)) {
+      clearTimeout(langDetectTimers.get(currentTab.value.id)!)
+      langDetectTimers.delete(currentTab.value.id)
+    }
     currentTab.value.language = lang
+    currentTab.value.languageLocked = true
     await session.syncSession()
   }
 

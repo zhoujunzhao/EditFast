@@ -19,6 +19,8 @@ import {
 } from './streamReader'
 import { detectLanguageByFileName, type EditorLanguage } from '@/utils/languageHelper'
 
+export type IndentStyle = '2' | '4' | 'tab'
+
 export {
   MAX_FULL_EDIT_SIZE,
   PREVIEW_CHUNK_SIZE,
@@ -37,6 +39,7 @@ export interface TabItem {
   isDirty: boolean
   encoding: string
   language?: EditorLanguage
+  languageLocked?: boolean
   pinned?: boolean
   lastModified?: number | null
   fileSize?: number | null
@@ -62,6 +65,7 @@ export interface AppSettings {
   fontSize: number
   wordWrap: boolean
   showWhitespace?: boolean
+  languageIndents?: Partial<Record<EditorLanguage, IndentStyle>>
 }
 
 export interface SessionData {

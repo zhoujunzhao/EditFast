@@ -1,6 +1,8 @@
 import { reactive, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
-import type { AppSettings } from '@/utils/tabCache'
+import type { AppSettings, IndentStyle } from '@/utils/tabCache'
+import { LANGUAGE_OPTIONS, type EditorLanguage } from '@/utils/languageHelper'
+
 
 export const DEFAULT_FONT_FAMILY =
   'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
@@ -38,12 +40,42 @@ export async function loadSystemFonts() {
   }
 }
 
+const BACKEND_LANG_SET = new Set<EditorLanguage>(['java', 'python', 'go', 'rust', 'cpp'])
+
+export function getDefaultLanguageIndents(): Record<EditorLanguage, IndentStyle> {
+  const map = {} as Record<EditorLanguage, IndentStyle>
+  for (const opt of LANGUAGE_OPTIONS) {
+    map[opt.value] = BACKEND_LANG_SET.has(opt.value) ? 'tab' : '2'
+  }
+  return map
+}
+
+function loadSavedLanguageIndents(): Record<EditorLanguage, IndentStyle> {
+  const defaults = getDefaultLanguageIndents()
+  try {
+    const raw = localStorage.getItem('edit-fast-language-indents')
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      for (const opt of LANGUAGE_OPTIONS) {
+        const val = parsed?.[opt.value]
+        if (val === '2' || val === '4' || val === 'tab') {
+          defaults[opt.value] = val
+        }
+      }
+    }
+  } catch {
+    // 忽略解析异常回退默认
+  }
+  return defaults
+}
+
 const DEFAULT_SETTINGS: AppSettings = {
   theme: (localStorage.getItem('edit-fast-theme') as 'light' | 'dark') || 'light',
   fontFamily: localStorage.getItem('edit-fast-font-family') || DEFAULT_FONT_FAMILY,
   fontSize: Number(localStorage.getItem('edit-fast-font-size')) || 14,
   wordWrap: localStorage.getItem('edit-fast-word-wrap') !== 'false',
-  showWhitespace: localStorage.getItem('edit-fast-show-whitespace') === 'true'
+  showWhitespace: localStorage.getItem('edit-fast-show-whitespace') === 'true',
+  languageIndents: loadSavedLanguageIndents()
 }
 
 const appSettings = reactive<AppSettings>({ ...DEFAULT_SETTINGS })
@@ -95,6 +127,23 @@ watch(
   }
 )
 
+watch(
+  () => appSettings.languageIndents,
+  (val) => {
+    if (val) {
+      localStorage.setItem('edit-fast-language-indents', JSON.stringify(val))
+    }
+  },
+  { deep: true }
+)
+
+export function resolveIndentForLanguage(lang?: EditorLanguage): IndentStyle {
+  const target: EditorLanguage = lang || 'plaintext'
+  const custom = appSettings.languageIndents?.[target]
+  if (custom === '2' || custom === '4' || custom === 'tab') return custom
+  return BACKEND_LANG_SET.has(target) ? 'tab' : '2'
+}
+
 export function useAppSettings() {
   const hydrateSettings = (saved?: Partial<AppSettings>) => {
     if (!saved) return
@@ -113,6 +162,17 @@ export function useAppSettings() {
     if (typeof saved.showWhitespace === 'boolean') {
       appSettings.showWhitespace = saved.showWhitespace
     }
+    if (saved.languageIndents && typeof saved.languageIndents === 'object') {
+      const merged = getDefaultLanguageIndents()
+      for (const opt of LANGUAGE_OPTIONS) {
+        const val = saved.languageIndents[opt.value]
+        if (val === '2' || val === '4' || val === 'tab') {
+          merged[opt.value] = val
+        }
+      }
+      appSettings.languageIndents = merged
+    }
+
   }
 
   const resetSettings = () => {
@@ -121,6 +181,7 @@ export function useAppSettings() {
     appSettings.fontSize = 14
     appSettings.wordWrap = true
     appSettings.showWhitespace = false
+    appSettings.languageIndents = getDefaultLanguageIndents()
   }
 
   return {

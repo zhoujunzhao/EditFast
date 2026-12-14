@@ -49,7 +49,9 @@ export default defineConfig(({ command }) => {
         "@codemirror/lang-xml",
         "@codemirror/lang-yaml",
         "@codemirror/legacy-modes/mode/properties",
-        "marked"
+        "marked",
+        "js-beautify",
+        "sql-formatter"
       ]
     },
     build: {
