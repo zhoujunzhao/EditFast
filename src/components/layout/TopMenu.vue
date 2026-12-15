@@ -8,7 +8,9 @@ import {
   Braces, Minimize2, Binary, Link2, Languages, LogOut,
   CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
   Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye,
-  Clock, Fingerprint, Hash, Wand2
+  Clock, Fingerprint, Hash, Wand2,
+  ArrowUp, ArrowDown, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide, ArrowDownWideNarrow,
+  ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -20,6 +22,7 @@ import WindowControls from './WindowControls.vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { LANGUAGE_OPTIONS, type EditorLanguage } from '@/utils/languageHelper'
 import { type CaseTransformMode } from '@/utils/textTools'
+import type { LineOperationType } from '@/utils/lineOperations'
 import { useAppSettings } from '@/composables/useAppSettings'
 
 const appWindow = getCurrentWindow()
@@ -56,8 +59,7 @@ const emit = defineEmits<{
   (e: 'change-language', lang: EditorLanguage): void
   (e: 'open-settings'): void
   (e: 'transform-case', mode: CaseTransformMode): void
-  (e: 'duplicate-lines'): void
-  (e: 'delete-lines'): void
+  (e: 'line-op', op: LineOperationType): void
   (e: 'toggle-compare'): void
   (e: 'go-to-line'): void
   (e: 'toggle-preview'): void
@@ -100,7 +102,6 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
   localStorage.setItem('edit-fast-locale', lang)
 }
 </script>
-
 <template>
   <div class="flex h-9 w-full items-center justify-between border-b bg-background select-none">
     <Menubar class="border-none bg-transparent shadow-none h-9 px-1">
@@ -182,17 +183,68 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
                 </MenubarItem>
               </MenubarSubContent>
             </MenubarSub>
+
             <MenubarSub>
               <MenubarSubTrigger :disabled="!hasActiveTab || !!isLargePreview" class="gap-2">
                 <Rows3 class="h-4 w-4 text-muted-foreground" />
                 <span>{{ t('topMenu.edit.lineOps') }}</span>
               </MenubarSubTrigger>
-              <MenubarSubContent>
-                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('duplicate-lines')">
+              <MenubarSubContent class="w-60">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'move-up')">
+                  <ArrowUp /> {{ t('topMenu.edit.moveLineUp') }} <MenubarShortcut>Alt+↑</MenubarShortcut>
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'move-down')">
+                  <ArrowDown /> {{ t('topMenu.edit.moveLineDown') }} <MenubarShortcut>Alt+↓</MenubarShortcut>
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'duplicate-down')">
                   <CopyPlus /> {{ t('topMenu.edit.duplicateLine') }}
                 </MenubarItem>
-                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('delete-lines')">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'duplicate-up')">
+                  <CopyPlus /> {{ t('topMenu.edit.duplicateLineUp') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'delete')">
                   <Trash2 /> {{ t('topMenu.edit.deleteLine') }} <MenubarShortcut>Ctrl+D</MenubarShortcut>
+                </MenubarItem>
+
+                <MenubarSeparator />
+
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'sort-asc')">
+                  <ArrowUpAZ /> {{ t('topMenu.edit.sortLinesAsc') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'sort-desc')">
+                  <ArrowDownZA /> {{ t('topMenu.edit.sortLinesDesc') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'sort-asc-ci')">
+                  <ArrowUpAZ /> {{ t('topMenu.edit.sortLinesAscCi') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'sort-len-asc')">
+                  <ArrowUpNarrowWide /> {{ t('topMenu.edit.sortLinesLenAsc') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'sort-len-desc')">
+                  <ArrowDownWideNarrow /> {{ t('topMenu.edit.sortLinesLenDesc') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'reverse')">
+                  <ArrowUpDown /> {{ t('topMenu.edit.reverseLines') }}
+                </MenubarItem>
+                <MenubarSeparator />
+
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'dedupe')">
+                  <ListChecks /> {{ t('topMenu.edit.dedupeLines') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'dedupe-consecutive')">
+                  <ListMinus /> {{ t('topMenu.edit.dedupeConsecutiveLines') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'remove-empty')">
+                  <Eraser /> {{ t('topMenu.edit.removeEmptyLines') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'collapse-empty')">
+                  <FoldVertical /> {{ t('topMenu.edit.collapseEmptyLines') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'trim-whitespace')">
+                  <Space /> {{ t('topMenu.edit.trimLineWhitespace') }}
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'join')">
+                  <WrapText /> {{ t('topMenu.edit.joinLines') }}
                 </MenubarItem>
               </MenubarSubContent>
             </MenubarSub>

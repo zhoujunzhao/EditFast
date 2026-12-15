@@ -24,10 +24,24 @@
       "titleCase": "Capitalize Each Word",
       "sentenceCase": "Sentence case",
       "lineOps": "Line Operations",
-      "duplicateLine": "Duplicate Line",
+      "moveLineUp": "Move Line Up",
+      "moveLineDown": "Move Line Down",
+      "duplicateLine": "Duplicate Line Down",
+      "duplicateLineUp": "Duplicate Line Up",
       "deleteLine": "Delete Line",
+      "sortLinesAsc": "Sort Ascending (A → Z)",
+      "sortLinesDesc": "Sort Descending (Z → A)",
+      "sortLinesAscCi": "Sort Ascending (Case-Insensitive)",
+      "sortLinesLenAsc": "Sort by Length (Short → Long)",
+      "sortLinesLenDesc": "Sort by Length (Long → Short)",
+      "reverseLines": "Reverse Line Order",
+      "dedupeLines": "Remove Duplicate Lines",
+      "dedupeConsecutiveLines": "Remove Consecutive Duplicates",
+      "removeEmptyLines": "Remove Empty Lines",
+      "collapseEmptyLines": "Collapse Blank Lines",
+      "trimLineWhitespace": "Trim Leading & Trailing Whitespace",
+      "joinLines": "Join Lines",
       "showWhitespace": "Show Whitespace & Line Endings"
-
     },
     "search": {
       "self": "Search",
@@ -55,7 +69,6 @@
       "currentLineLabel": "Current Line: {line}",
       "goToLinePlaceholder": "Enter line number...",
       "jumpBtn": "Go"
-
     },
     "code": {  "self": "Encoding"  },
     "syntax": { "self": "Language" },
@@ -127,7 +140,6 @@
       "indent2Spaces": "2 Spaces",
       "indent4Spaces": "4 Spaces",
       "indentTab": "Tab"
-
     },
     "about": {
       "self": "About",
@@ -242,5 +254,4 @@
     "refresh": "Refresh Preview",
     "close": "Close Preview"
   }
-
 }

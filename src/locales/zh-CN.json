@@ -24,8 +24,23 @@
       "titleCase": "每词第一个字母大写",
       "sentenceCase": "每句第一个字母大写",
       "lineOps": "行操作",
-      "duplicateLine": "复制行",
+      "moveLineUp": "上移当前行",
+      "moveLineDown": "下移当前行",
+      "duplicateLine": "向下复制行",
+      "duplicateLineUp": "向上复制行",
       "deleteLine": "删除行",
+      "sortLinesAsc": "升序排列 (A → Z)",
+      "sortLinesDesc": "降序排列 (Z → A)",
+      "sortLinesAscCi": "忽略大小写升序",
+      "sortLinesLenAsc": "按行长度升序",
+      "sortLinesLenDesc": "按行长度降序",
+      "reverseLines": "反转行顺序",
+      "dedupeLines": "删除重复行",
+      "dedupeConsecutiveLines": "删除连续重复行",
+      "removeEmptyLines": "删除所有空行",
+      "collapseEmptyLines": "合并多余空行",
+      "trimLineWhitespace": "删除行首尾空白",
+      "joinLines": "合并选定行",
       "showWhitespace": "显示空白字符与换行符"
     },
     "search": {
@@ -54,7 +69,6 @@
       "currentLineLabel": "当前第 {line} 行",
       "goToLinePlaceholder": "输入目标行号...",
       "jumpBtn": "跳转"
-
     },
     "code": { "self": "编码" },
     "syntax": { "self": "语言" },
@@ -105,7 +119,6 @@
       "hashPlaceholder": "在此输入或粘贴文本，实时计算 MD5 与 SHA-256...",
       "formatCode": "格式化代码",
       "formatError": "代码格式化失败：\n{error}"
-
     },
     "setting": {
       "self": "设置",
@@ -127,7 +140,6 @@
       "indent2Spaces": "2 个空格",
       "indent4Spaces": "4 个空格",
       "indentTab": "Tab 制表符"
-
     },
     "about": {
       "self": "关于",
@@ -242,5 +254,4 @@
     "refresh": "强制刷新预览",
     "close": "关闭预览"
   }
-
 }

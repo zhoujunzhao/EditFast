@@ -6,7 +6,7 @@ import {
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning
 } from '@lucide/vue'
 import { message } from '@tauri-apps/plugin-dialog'
-import CodeEditor, { type SearchOptions, type MatchLineItem, type CursorStats } from '@/components/layout/CodeEditor.vue'
+import CodeEditor, { type SearchOptions, type MatchLineItem, type CursorStats, type LineOperationType } from '@/components/layout/CodeEditor.vue'
 import TabContextMenu from '@/components/layout/TabContextMenu.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -78,7 +78,6 @@ const resetPreviewSplit = () => {
   })
 }
 
-
 let previewPaneInstance: InstanceType<typeof PreviewPane> | null = null
 const setPreviewPaneRef = (el: any) => {
   previewPaneInstance = el || null
@@ -89,7 +88,6 @@ const handleEditorScrollRatio = (tabId: string, ratio: number) => {
   if (!previewSyncScroll.value) return
   previewPaneInstance?.setScrollRatio(ratio)
 }
-
 
 const handlePreviewScrollRatio = (ratio: number) => {
   if (!activeTab.value || !previewSyncScroll.value) return
@@ -171,14 +169,12 @@ const transformActiveCase = (mode: CaseTransformMode) => {
   if (activeTab.value) editorRefs.get(activeTab.value)?.transformCase(mode)
 }
 
-const duplicateActiveLines = () => {
-  if (activeTab.value) editorRefs.get(activeTab.value)?.duplicateLines()
+const runActiveLineOp = (op: LineOperationType) => {
+  if (activeTab.value) editorRefs.get(activeTab.value)?.runLineOperation(op)
 }
 
-const deleteActiveLines = () => {
-  if (activeTab.value) editorRefs.get(activeTab.value)?.deleteLines()
-}
-
+const duplicateActiveLines = () => runActiveLineOp('duplicate-down')
+const deleteActiveLines = () => runActiveLineOp('delete')
 const setEditorRef = (id: string, el: any) => {
   if (el) editorRefs.set(id, el)
   else editorRefs.delete(id)
@@ -259,13 +255,13 @@ defineExpose({
   execReplaceOne, execReplaceAll, clearSearch,
   setActiveEncoding, flushAllCaches, handleDroppedPaths, formatActiveJson, minifyActiveJson,
   setWindowState, setActiveLanguage, syncSession,
-  transformActiveCase, duplicateActiveLines, deleteActiveLines,
+  transformActiveCase, runActiveLineOp, duplicateActiveLines, deleteActiveLines,
   jumpToLargeFileOffset,
-  isCompareMode,toggleCompareMode,
-  collectAllMatches, jumpToMatchRange,setActiveLineEnding,
+  isCompareMode, toggleCompareMode,
+  collectAllMatches, jumpToMatchRange, setActiveLineEnding,
   cursorStats, goToActiveLine,
   canPreviewActive, isActivePreviewOpen, toggleActivePreview,
-  formatActiveCode,
+  formatActiveCode
 })
 
 const focusActiveEditor = async () => {
@@ -283,7 +279,6 @@ watch(activeTab, () => {
   void focusActiveEditor()
 }, { immediate: true })
 </script>
-
 <template>
   <div class="flex flex-col flex-1 h-full min-h-0 w-full border bg-background select-none overflow-hidden">
     <Tabs
@@ -465,7 +460,6 @@ watch(activeTab, () => {
                     <span>{{ t('tabs.lastChunk') }}</span>
                     <ChevronsRight class="h-3.5 w-3.5" />
                   </button>
-
                 </div>
               </div>
 
@@ -517,7 +511,6 @@ watch(activeTab, () => {
                   />
                 </template>
               </div>
-
             </template>
           </TabsContent>
         </template>

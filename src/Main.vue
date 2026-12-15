@@ -17,7 +17,6 @@ import UpdateDialog, { type UpdateCheckResult } from '@/components/layout/Update
 import GoToLineDialog from '@/components/layout/GoToLineDialog.vue'
 import DevToolsDialog from '@/components/layout/DevToolsDialog.vue'
 
-
 const matchListResult = ref<{ items: MatchLineItem[]; truncated: boolean }>({ items: [], truncated: false })
 
 const codecOpen = ref(false)
@@ -45,7 +44,6 @@ let silentUpdateTimer: ReturnType<typeof setTimeout> | null = null
 const devToolsOpen = ref(false)
 const devToolsTab = ref<'timestamp' | 'uuid' | 'hash'>('timestamp')
 const devToolsInitialText = ref('')
-
 
 const openDevToolsDialog = (tab: 'timestamp' | 'uuid' | 'hash') => {
   devToolsInitialText.value = middleEditRef.value?.getActiveSelectedText() || ''
@@ -126,7 +124,7 @@ const handleKeydown = (e: KeyboardEvent) => {
         e.preventDefault()
         if (isEditableTab.value) middleEditRef.value?.transformActiveCase('invert')
         return
-      }else if (key === 'p') {
+      } else if (key === 'p') {
         e.preventDefault()
         middleEditRef.value?.toggleActivePreview()
         return
@@ -156,7 +154,7 @@ const handleKeydown = (e: KeyboardEvent) => {
     } else if (key === 'd' && !e.shiftKey && !e.altKey) {
       e.preventDefault()
       if (isEditableTab.value) middleEditRef.value?.deleteActiveLines()
-    }else if (key === 'g' && !e.shiftKey && !e.altKey) {
+    } else if (key === 'g' && !e.shiftKey && !e.altKey) {
       e.preventDefault()
       if (activeTabInfo.value) goToLineOpen.value = true
     }
@@ -168,7 +166,6 @@ const handleKeydown = (e: KeyboardEvent) => {
     if (isEditableTab.value) void middleEditRef.value?.formatActiveCode()
     return
   }
-
 }
 
 const handleJumpLargeHit = async (offset: number, opts: SearchOptions) => {
@@ -228,8 +225,7 @@ onUnmounted(() => {
           @change-language="(lang) => middleEditRef?.setActiveLanguage(lang)"
           @open-settings="settingsOpen = true"
           @transform-case="(mode) => middleEditRef?.transformActiveCase(mode)"
-          @duplicate-lines="middleEditRef?.duplicateActiveLines()"
-          @delete-lines="middleEditRef?.deleteActiveLines()"
+          @line-op="(op) => middleEditRef?.runActiveLineOp(op)"
           @toggle-compare="middleEditRef?.toggleCompareMode()"
           @go-to-line="goToLineOpen = true"
           @toggle-preview="middleEditRef?.toggleActivePreview()"
@@ -313,6 +309,5 @@ onUnmounted(() => {
         @jump-line="(line) => middleEditRef?.goToActiveLine(line)"
     />
     <dev-tools-dialog v-model:open="devToolsOpen" v-model:tab="devToolsTab" :initial-text="devToolsInitialText" />
-
   </div>
 </template>

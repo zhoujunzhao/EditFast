@@ -11,9 +11,7 @@ import {
   selectAll as cmSelectAll,
   undoDepth,
   redoDepth,
-  indentWithTab,
-  copyLineDown,
-  deleteLine
+  indentWithTab
 } from '@codemirror/commands'
 import { search, highlightSelectionMatches } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -26,7 +24,23 @@ import {
   ClipboardPaste,
   TextSelect,
   SaveIcon,
-  X
+  X,
+  Rows3,
+  ArrowUp,
+  ArrowDown,
+  CopyPlus,
+  Trash2,
+  ArrowUpAZ,
+  ArrowDownZA,
+  ArrowUpNarrowWide,
+  ArrowDownWideNarrow,
+  ArrowUpDown,
+  ListChecks,
+  ListMinus,
+  Eraser,
+  FoldVertical,
+  Space,
+  WrapText
 } from '@lucide/vue'
 import {
   ContextMenu,
@@ -34,6 +48,9 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import {
@@ -57,7 +74,7 @@ import { useAppSettings, resolveIndentForLanguage } from '@/composables/useAppSe
 import { transformTextCase, type CaseTransformMode } from '@/utils/textTools'
 import { EDITOR_LIGHT_MODE_SIZE } from '@/utils/fileLimits'
 import { formatCodeSmart } from '@/utils/codeFormatter'
-
+import { executeLineOperation, type LineOperationType } from '@/utils/lineOperations'
 
 let isProgrammaticScroll = false
 let scrollUnlockRaf = 0
@@ -69,7 +86,7 @@ export interface CursorStats {
   totalLines: number
 }
 
-export type { SearchOptions, MatchLineItem }
+export type { SearchOptions, MatchLineItem, LineOperationType }
 
 const indentCompartment = new Compartment()
 
@@ -119,7 +136,6 @@ const themeCompartment = new Compartment()
 const fontCompartment = new Compartment()
 const wrapCompartment = new Compartment()
 const whitespaceCompartment = new Compartment()
-
 const buildFontTheme = (fontFamily: string, fontSize: number): Extension =>
     EditorView.theme({
       '&': { height: '100%', maxHeight: '100%', fontSize: `${fontSize}px` },
@@ -245,7 +261,6 @@ onBeforeUnmount(() => {
   editorContainer.value?.removeEventListener('scroll', handleContainerScroll, { capture: true })
   view?.destroy()
 })
-
 
 watch(() => props.language, () => initEditor())
 
@@ -391,17 +406,13 @@ const transformCase = (mode: CaseTransformMode) => {
   view.focus()
 }
 
-const duplicateLines = () => {
-  if (!view) return
-  copyLineDown(view)
-  view.focus()
+const runLineOperation = (op: LineOperationType) => {
+  if (!view || props.readonly) return
+  executeLineOperation(view, op)
 }
 
-const deleteLines = () => {
-  if (!view) return
-  deleteLine(view)
-  view.focus()
-}
+const duplicateLines = () => runLineOperation('duplicate-down')
+const deleteLines = () => runLineOperation('delete')
 
 const formatCode = async (): Promise<'cli' | 'builtin' | null> => {
   if (!view || props.readonly) return null
@@ -438,11 +449,11 @@ const setScrollRatio = (ratio: number) => {
   })
 }
 
-
 defineExpose({
-  focus, undo, redo, cut, copy, paste, selectAll, transformCase, duplicateLines, deleteLines, goToLine,
+  focus, undo, redo, cut, copy, paste, selectAll, transformCase,
+  runLineOperation, duplicateLines, deleteLines, goToLine,
   getSelectedText,
-  refreshLayout, setScrollRatio,formatCode,
+  refreshLayout, setScrollRatio, formatCode,
   syncSearchQuery: (opts: SearchOptions) => syncCmSearchQuery(view, opts),
   execFindNext: (opts: SearchOptions) => cmFindNext(view, opts),
   execFindPrev: (opts: SearchOptions) => cmFindPrev(view, opts),
@@ -451,13 +462,10 @@ defineExpose({
   clearSearch: () => cmClearSearch(view),
   collectAllMatches: (opts: SearchOptions) => cmCollectAllMatches(view, opts),
   jumpToMatchRange: (from: number, to: number) => cmJumpToRange(view, from, to)
-
 })
 </script>
-
 <template>
   <ContextMenu @update:open="handleContextMenuOpen">
-
     <ContextMenuTrigger class="block h-full flex-1 min-w-0 overflow-hidden">
       <div
           ref="editorContainer"
@@ -467,7 +475,7 @@ defineExpose({
       />
     </ContextMenuTrigger>
 
-    <ContextMenuContent class="w-40 rounded-none">
+    <ContextMenuContent class="w-44 rounded-none">
       <ContextMenuItem class="rounded-none text-xs" :disabled="!canUndo" @click="undo">
         <UndoIcon class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.edit.undo') }}</span>
@@ -507,6 +515,94 @@ defineExpose({
 
       <ContextMenuSeparator />
 
+      <ContextMenuSub>
+        <ContextMenuSubTrigger :disabled="!!readonly" class="rounded-none text-xs gap-2">
+          <Rows3 class="h-3.5 w-3.5 text-muted-foreground" />
+          <span>{{ t('topMenu.edit.lineOps') }}</span>
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent class="w-56 rounded-none">
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="runLineOperation('move-up')">
+            <ArrowUp class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.moveLineUp') }}</span>
+            <ContextMenuShortcut>Alt+↑</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="runLineOperation('move-down')">
+            <ArrowDown class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.moveLineDown') }}</span>
+            <ContextMenuShortcut>Alt+↓</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="runLineOperation('duplicate-down')">
+            <CopyPlus class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.duplicateLine') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="runLineOperation('duplicate-up')">
+            <CopyPlus class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.duplicateLineUp') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="runLineOperation('delete')">
+            <Trash2 class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.deleteLine') }}</span>
+            <ContextMenuShortcut>Ctrl+D</ContextMenuShortcut>
+          </ContextMenuItem>
+
+          <ContextMenuSeparator />
+
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('sort-asc')">
+            <ArrowUpAZ class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.sortLinesAsc') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('sort-desc')">
+            <ArrowDownZA class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.sortLinesDesc') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('sort-asc-ci')">
+            <ArrowUpAZ class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.sortLinesAscCi') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('sort-len-asc')">
+            <ArrowUpNarrowWide class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.sortLinesLenAsc') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('sort-len-desc')">
+            <ArrowDownWideNarrow class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.sortLinesLenDesc') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('reverse')">
+            <ArrowUpDown class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.reverseLines') }}</span>
+          </ContextMenuItem>
+
+          <ContextMenuSeparator />
+
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('dedupe')">
+            <ListChecks class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.dedupeLines') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('dedupe-consecutive')">
+            <ListMinus class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.dedupeConsecutiveLines') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('remove-empty')">
+            <Eraser class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.removeEmptyLines') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('collapse-empty')">
+            <FoldVertical class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.collapseEmptyLines') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('trim-whitespace')">
+            <Space class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.trimLineWhitespace') }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly || !modelValue" @click="runLineOperation('join')">
+            <WrapText class="h-3.5 w-3.5" />
+            <span>{{ t('topMenu.edit.joinLines') }}</span>
+          </ContextMenuItem>
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+
+      <ContextMenuSeparator />
+
       <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="emit('save')">
         <SaveIcon class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.file.save') }}</span>
@@ -521,7 +617,6 @@ defineExpose({
         <X class="h-3.5 w-3.5" />
         <span>{{ t('tabs.closeCurrent') }}</span>
       </ContextMenuItem>
-
     </ContextMenuContent>
   </ContextMenu>
 </template>
