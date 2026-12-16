@@ -132,6 +132,8 @@
       "wordWrap": "自动折行",
       "reset": "恢复默认",
       "lang": "语言",
+      "alwaysOnTop": "窗体总在最前",
+      "cancelAlwaysOnTop": "取消窗体总在最前",
       "winContextMenu": "添加到Windows右键菜单",
       "winContextMenuLabel": "使用EditFast打开",
       "winContextMenuAdded": "已成功添加到Windows右键菜单",

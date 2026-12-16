@@ -1,13 +1,25 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { Minus, Square, Copy, X } from '@lucide/vue'
+import { Minus, Square, Copy, X, Pin } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { useAppSettings } from '@/composables/useAppSettings'
 
 const { t } = useI18n()
 const appWindow = getCurrentWindow()
 const isMaximized = ref(false)
 let unlistenResize: (() => void) | null = null
+
+const emit = defineEmits<{
+  (e: 'sync-settings'): void
+}>()
+
+const { appSettings } = useAppSettings()
+
+const toggleAlwaysOnTop = () => {
+  appSettings.alwaysOnTop = !appSettings.alwaysOnTop
+  emit('sync-settings')
+}
 
 const updateMaximizedState = async () => {
   isMaximized.value = await appWindow.isMaximized()
@@ -31,6 +43,15 @@ onUnmounted(() => {
   />
 
   <div class="flex h-full shrink-0 items-center">
+    <button
+        type="button"
+        :title="appSettings.alwaysOnTop ? t('topMenu.setting.cancelAlwaysOnTop') : t('topMenu.setting.alwaysOnTop')"
+        :class="appSettings.alwaysOnTop ? 'text-primary bg-primary/10' : 'text-muted-foreground'"
+        class="inline-flex h-full w-10 items-center justify-center hover:bg-muted hover:text-foreground transition-colors"
+        @click="toggleAlwaysOnTop"
+    >
+      <Pin class="h-3.5 w-3.5 transition-transform" :class="appSettings.alwaysOnTop ? 'rotate-0' : 'rotate-45'" />
+    </button>
     <button
         type="button"
         :title="t('window.minimize')"

@@ -385,6 +385,14 @@ fn restore_window_size(app: &tauri::App) {
     {
         let _ = window.maximize();
     }
+    if json
+        .get("appSettings")
+        .and_then(|s| s.get("alwaysOnTop"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+    {
+        let _ = window.set_always_on_top(true);
+    }
 }
 
 #[tauri::command]

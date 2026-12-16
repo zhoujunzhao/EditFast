@@ -58,6 +58,7 @@ const emit = defineEmits<{
   (e: 'check-update'): void
   (e: 'change-language', lang: EditorLanguage): void
   (e: 'open-settings'): void
+  (e: 'sync-settings'): void
   (e: 'transform-case', mode: CaseTransformMode): void
   (e: 'line-op', op: LineOperationType): void
   (e: 'toggle-compare'): void
@@ -359,6 +360,14 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
         <MenubarTrigger>{{ t('topMenu.setting.self') }}</MenubarTrigger>
         <MenubarContent>
           <MenubarCheckboxItem
+              :model-value="!!appSettings.alwaysOnTop"
+              @update:model-value="(val: boolean) => { appSettings.alwaysOnTop = val; emit('sync-settings') }"
+          >
+            {{ t('topMenu.setting.alwaysOnTop') }}
+          </MenubarCheckboxItem>
+          <MenubarSeparator />
+
+          <MenubarCheckboxItem
               v-if="isWindows"
               :model-value="hasContextMenu"
               @update:model-value="handleToggleContextMenu"
@@ -405,6 +414,6 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
       </MenubarMenu>
     </Menubar>
 
-    <WindowControls />
+    <WindowControls @sync-settings="emit('sync-settings')" />
   </div>
 </template>

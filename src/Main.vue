@@ -224,6 +224,7 @@ onUnmounted(() => {
           @open-codec="openCodecDialog"
           @change-language="(lang) => middleEditRef?.setActiveLanguage(lang)"
           @open-settings="settingsOpen = true"
+          @sync-settings="middleEditRef?.syncSession()"
           @transform-case="(mode) => middleEditRef?.transformActiveCase(mode)"
           @line-op="(op) => middleEditRef?.runActiveLineOp(op)"
           @toggle-compare="middleEditRef?.toggleCompareMode()"

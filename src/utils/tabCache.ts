@@ -65,6 +65,7 @@ export interface AppSettings {
   fontSize: number
   wordWrap: boolean
   showWhitespace?: boolean
+  alwaysOnTop?: boolean
   languageIndents?: Partial<Record<EditorLanguage, IndentStyle>>
 }
 

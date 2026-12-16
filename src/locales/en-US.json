@@ -132,6 +132,8 @@
       "wordWrap": "Word Wrap",
       "reset": "Reset Defaults",
       "lang": "Language",
+      "alwaysOnTop": "Always on Top",
+      "cancelAlwaysOnTop": "Cancel Always on Top",
       "winContextMenu": "Add to Windows Context Menu",
       "winContextMenuLabel": "Open with EditFast",
       "winContextMenuAdded": "Added to Windows context menu",

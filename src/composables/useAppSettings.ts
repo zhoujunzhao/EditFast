@@ -2,6 +2,7 @@ import { reactive, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import type { AppSettings, IndentStyle } from '@/utils/tabCache'
 import { LANGUAGE_OPTIONS, type EditorLanguage } from '@/utils/languageHelper'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 
 
 export const DEFAULT_FONT_FAMILY =
@@ -75,6 +76,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   fontSize: Number(localStorage.getItem('edit-fast-font-size')) || 14,
   wordWrap: localStorage.getItem('edit-fast-word-wrap') !== 'false',
   showWhitespace: localStorage.getItem('edit-fast-show-whitespace') === 'true',
+  alwaysOnTop: localStorage.getItem('edit-fast-always-on-top') === 'true',
   languageIndents: loadSavedLanguageIndents()
 }
 
@@ -127,6 +129,24 @@ watch(
   }
 )
 
+function applyAlwaysOnTopToWindow(onTop: boolean) {
+  try {
+    void getCurrentWindow().setAlwaysOnTop(onTop)
+  } catch (e) {
+    console.error('设置窗口置顶失败:', e)
+  }
+}
+
+watch(
+  () => appSettings.alwaysOnTop,
+  (val) => {
+    const enabled = Boolean(val)
+    localStorage.setItem('edit-fast-always-on-top', String(enabled))
+    applyAlwaysOnTopToWindow(enabled)
+  },
+  { immediate: true }
+)
+
 watch(
   () => appSettings.languageIndents,
   (val) => {
@@ -162,6 +182,9 @@ export function useAppSettings() {
     if (typeof saved.showWhitespace === 'boolean') {
       appSettings.showWhitespace = saved.showWhitespace
     }
+    if (typeof saved.alwaysOnTop === 'boolean') {
+      appSettings.alwaysOnTop = saved.alwaysOnTop
+    }
     if (saved.languageIndents && typeof saved.languageIndents === 'object') {
       const merged = getDefaultLanguageIndents()
       for (const opt of LANGUAGE_OPTIONS) {
@@ -181,6 +204,7 @@ export function useAppSettings() {
     appSettings.fontSize = 14
     appSettings.wordWrap = true
     appSettings.showWhitespace = false
+    appSettings.alwaysOnTop = false
     appSettings.languageIndents = getDefaultLanguageIndents()
   }
 
