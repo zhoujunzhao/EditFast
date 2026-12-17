@@ -39,6 +39,15 @@ pub struct UpdateCheckResult {
     pub html_url: String,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct PrinterInfo {
+    pub name: String,
+    pub is_default: bool,
+    pub status: String,
+    pub location: String,
+    pub comment: String,
+}
+
 fn parse_version_tuple(v: &str) -> (u32, u32, u32) {
     let clean = v.trim().trim_start_matches(['v', 'V']);
     let parts: Vec<u32> = clean
@@ -88,6 +97,221 @@ fn decode_preview_snippet(bytes: &[u8], encoding: &str) -> String {
         .replace('\n', " ↵ ")
         .trim()
         .to_string()
+}
+
+#[tauri::command]
+fn get_windows_printers() -> Result<Vec<PrinterInfo>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+        let ps_script = r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Drawing
+$defName = (New-Object System.Drawing.Printing.PrinterSettings).PrinterName
+$list = @()
+if (Get-Command Get-Printer -ErrorAction SilentlyContinue) {
+    $printers = Get-Printer
+    foreach ($p in $printers) {
+        $st = switch ($p.PrinterStatus) {
+            'Normal' { '就绪' }
+            'Paused' { '已暂停' }
+            'Error'  { '错误' }
+            'Offline'{ '脱机' }
+            default  { '就绪' }
+        }
+        $list += [PSCustomObject]@{
+            name = [string]$p.Name
+            is_default = ($p.Name -eq $defName)
+            status = $st
+            location = [string]$p.Location
+            comment = [string]$p.Comment
+        }
+    }
+} else {
+    foreach ($name in [System.Drawing.Printing.PrinterSettings]::InstalledPrinters) {
+        $list += [PSCustomObject]@{
+            name = [string]$name
+            is_default = ($name -eq $defName)
+            status = '就绪'
+            location = ''
+            comment = ''
+        }
+    }
+}
+$list | ConvertTo-Json -Compress
+"#;
+        let output = Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", ps_script])
+            .creation_flags(0x08000000)
+            .output()
+            .map_err(|e| e.to_string())?;
+
+        let raw = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if raw.is_empty() || raw == "null" {
+            return Ok(Vec::new());
+        }
+        if raw.starts_with('[') {
+            serde_json::from_str::<Vec<PrinterInfo>>(&raw).map_err(|e| e.to_string())
+        } else {
+            let single = serde_json::from_str::<PrinterInfo>(&raw).map_err(|e| e.to_string())?;
+            Ok(vec![single])
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(Vec::new())
+    }
+}
+
+#[tauri::command]
+fn open_printer_properties(printer_name: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+        let safe_name = printer_name.replace('"', "");
+        Command::new("rundll32")
+            .args(["printui.dll,PrintUIEntry", "/e", "/n", &safe_name])
+            .creation_flags(0x08000000)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn print_document(
+    content: String,
+    title: String,
+    printer_name: Option<String>,
+    copies: u32,
+    collate: bool,
+    font_family: String,
+    font_size: f32,
+    print_to_file_path: Option<String>,
+) -> Result<(), String> {
+    let copy_count = copies.max(1) as usize;
+
+    if let Some(file_path) = print_to_file_path {
+        let lines: Vec<&str> = content.split("\r\n").flat_map(|s| s.split('\n')).collect();
+        let page_chunks: Vec<String> = lines
+            .chunks(55)
+            .map(|chunk| chunk.join("\r\n"))
+            .collect();
+        let mut final_pages = Vec::new();
+        if collate {
+            for _ in 0..copy_count {
+                final_pages.extend(page_chunks.iter().cloned());
+            }
+        } else {
+            for page in &page_chunks {
+                for _ in 0..copy_count {
+                    final_pages.push(page.clone());
+                }
+            }
+        }
+        let output = if final_pages.is_empty() {
+            String::new()
+        } else {
+            final_pages.join("\r\n\x0C\r\n")
+        };
+        std::fs::write(&file_path, output.as_bytes()).map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+
+        let tmp_dir = std::env::temp_dir();
+        let tmp_file = tmp_dir.join(format!("editfast_print_{}.txt", std::process::id()));
+        std::fs::write(&tmp_file, content.as_bytes()).map_err(|e| e.to_string())?;
+
+        let tmp_path_str = tmp_file.to_string_lossy().replace('\'', "''");
+        let safe_printer = printer_name.unwrap_or_default().replace('\'', "''");
+        let safe_title = title.replace('\'', "''");
+        let primary_font = font_family
+            .split(',')
+            .next()
+            .unwrap_or("Consolas")
+            .trim()
+            .trim_matches(['\'', '"'])
+            .replace('\'', "''");
+
+        let ps_script = format!(
+            r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Drawing
+$text = [System.IO.File]::ReadAllText('{tmp_path}', [System.Text.Encoding]::UTF8)
+$lines = $text -split "`r`n|`r|`n"
+$doc = New-Object System.Drawing.Printing.PrintDocument
+$doc.DocumentName = '{doc_title}'
+if ('{printer}' -ne '') {{ $doc.PrinterSettings.PrinterName = '{printer}' }}
+$doc.PrinterSettings.Copies = 1
+$font = New-Object System.Drawing.Font('{font_name}', {font_size})
+$script:pages = $null
+$script:pageQueue = $null
+$script:queueIdx = 0
+$doc.add_PrintPage({{
+    param($sender, $e)
+    $lineHeight = $font.GetHeight($e.Graphics)
+    $linesPerPage = [Math]::Max(1, [Math]::Floor($e.MarginBounds.Height / $lineHeight))
+    if ($null -eq $script:pageQueue) {{
+        $basePages = @()
+        for ($i = 0; $i -lt $lines.Length; $i += $linesPerPage) {{
+            $end = [Math]::Min($lines.Length - 1, $i + $linesPerPage - 1)
+            $basePages += ,($lines[$i..$end])
+        }}
+        if ($basePages.Count -eq 0) {{ $basePages += ,(@('')) }}
+        $script:pageQueue = @()
+        if (${collate}) {{
+            for ($c = 0; $c -lt {copies}; $c++) {{
+                foreach ($pg in $basePages) {{ $script:pageQueue += ,$pg }}
+            }}
+        }} else {{
+            foreach ($pg in $basePages) {{
+                for ($c = 0; $c -lt {copies}; $c++) {{ $script:pageQueue += ,$pg }}
+            }}
+        }}
+    }}
+    $curLines = $script:pageQueue[$script:queueIdx]
+    $brush = [System.Drawing.Brushes]::Black
+    $fmt = New-Object System.Drawing.StringFormat
+    for ($row = 0; $row -lt $curLines.Length; $row++) {{
+        $y = $e.MarginBounds.Top + ($row * $lineHeight)
+        $rect = New-Object System.Drawing.RectangleF($e.MarginBounds.Left, $y, $e.MarginBounds.Width, $lineHeight)
+        $e.Graphics.DrawString($curLines[$row], $font, $brush, $rect, $fmt)
+    }}
+    $script:queueIdx++
+    $e.HasMorePages = ($script:queueIdx -lt $script:pageQueue.Count)
+}})
+$doc.Print()
+$font.Dispose()
+$doc.Dispose()
+"#,
+            tmp_path = tmp_path_str,
+            doc_title = safe_title,
+            printer = safe_printer,
+            copies = copy_count,
+            collate = if collate { "true" } else { "false" },
+            font_name = if primary_font.is_empty() { "Consolas" } else { &primary_font },
+            font_size = font_size.max(8.0)
+        );
+
+        let output = Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &ps_script])
+            .creation_flags(0x08000000)
+            .output();
+
+        let _ = std::fs::remove_file(&tmp_file);
+        let out = output.map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).to_string());
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -778,7 +1002,11 @@ pub fn run() {
             search_large_file,
             check_github_update,
             download_and_install_update,
-            format_code_with_cli
+            format_code_with_cli,
+            get_windows_printers,
+            open_printer_properties,
+            print_document
+
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { message } from '@tauri-apps/plugin-dialog'
 import {
-  FileIcon, FolderIcon, InfoIcon, SaveIcon, SettingsIcon,
+  FileIcon, FolderIcon, InfoIcon, SaveIcon, SettingsIcon, Printer,
   RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, Search, Replace,
   Braces, Minimize2, Binary, Link2, Languages, LogOut,
   CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
@@ -42,6 +42,8 @@ const emit = defineEmits<{
   (e: 'open-file'): void
   (e: 'save-file'): void
   (e: 'save-as'): void
+  (e: 'print'): void
+  (e: 'print-now'): void
   (e: 'change-encoding', encoding: string): void
   (e: 'format-json'): void
   (e: 'minify-json'): void
@@ -125,6 +127,15 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
             <SaveIcon /> {{ t('topMenu.file.saveAs') }} <MenubarShortcut>Ctrl+Shift+S</MenubarShortcut>
           </MenubarItem>
           <MenubarSeparator />
+
+          <MenubarItem :disabled="!hasActiveTab" @click="emit('print')">
+            <Printer /> {{ t('topMenu.file.print') }} <MenubarShortcut>Ctrl+P</MenubarShortcut>
+          </MenubarItem>
+          <MenubarItem :disabled="!hasActiveTab" @click="emit('print-now')">
+            <Printer /> {{ t('topMenu.file.printNow') }}
+          </MenubarItem>
+          <MenubarSeparator />
+
           <MenubarItem @click="appWindow.close()">
             <LogOut /> {{ t('topMenu.file.exit') }}
           </MenubarItem>

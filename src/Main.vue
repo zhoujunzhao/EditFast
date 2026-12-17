@@ -16,6 +16,10 @@ import { invoke } from '@tauri-apps/api/core'
 import UpdateDialog, { type UpdateCheckResult } from '@/components/layout/UpdateDialog.vue'
 import GoToLineDialog from '@/components/layout/GoToLineDialog.vue'
 import DevToolsDialog from '@/components/layout/DevToolsDialog.vue'
+import PrintDialog from '@/components/layout/PrintDialog.vue'
+import { message } from '@tauri-apps/plugin-dialog'
+import { useAppSettings } from '@/composables/useAppSettings'
+
 
 const matchListResult = ref<{ items: MatchLineItem[]; truncated: boolean }>({ items: [], truncated: false })
 
@@ -44,6 +48,36 @@ let silentUpdateTimer: ReturnType<typeof setTimeout> | null = null
 const devToolsOpen = ref(false)
 const devToolsTab = ref<'timestamp' | 'uuid' | 'hash'>('timestamp')
 const devToolsInitialText = ref('')
+const { appSettings } = useAppSettings()
+const printOpen = ref(false)
+const printSelectedText = ref('')
+
+const openPrintDialog = () => {
+  if (!activeTabInfo.value) return
+  printSelectedText.value = middleEditRef.value?.getActiveSelectedText() || ''
+  printOpen.value = true
+}
+
+const handlePrintNow = async () => {
+  if (!activeTabInfo.value) return
+  try {
+    await invoke('print_document', {
+      content: activeTabInfo.value.content,
+      title: activeTabInfo.value.title || 'EditFast',
+      printerName: null,
+      copies: 1,
+      collate: true,
+      fontFamily: appSettings.fontFamily,
+      fontSize: Math.max(9, appSettings.fontSize - 3),
+      printToFilePath: null
+    })
+  } catch (e: any) {
+    await message(t('topMenu.file.printError', { error: e?.message || String(e) }), {
+      title: t('topMenu.file.printTitle'),
+      kind: 'error'
+    })
+  }
+}
 
 const openDevToolsDialog = (tab: 'timestamp' | 'uuid' | 'hash') => {
   devToolsInitialText.value = middleEditRef.value?.getActiveSelectedText() || ''
@@ -157,6 +191,10 @@ const handleKeydown = (e: KeyboardEvent) => {
     } else if (key === 'g' && !e.shiftKey && !e.altKey) {
       e.preventDefault()
       if (activeTabInfo.value) goToLineOpen.value = true
+    } else if (key === 'p' && !e.shiftKey && !e.altKey) {
+      e.preventDefault()
+      openPrintDialog()
+
     }
   }
 
@@ -208,6 +246,8 @@ onUnmounted(() => {
           @open-file="middleEditRef?.openFile()"
           @save-file="middleEditRef?.saveActiveFile()"
           @save-as="middleEditRef?.saveActiveFileAs()"
+          @print="openPrintDialog"
+          @print-now="handlePrintNow"
           @change-encoding="(enc) => middleEditRef?.setActiveEncoding(enc)"
           @format-json="middleEditRef?.formatActiveJson()"
           @minify-json="middleEditRef?.minifyActiveJson()"
@@ -244,6 +284,7 @@ onUnmounted(() => {
           @open-file="middleEditRef?.openFile()"
           @save-file="middleEditRef?.saveActiveFile()"
           @save-all="middleEditRef?.saveAllFiles()"
+          @print="openPrintDialog"
           @undo="middleEditRef?.undoActive()"
           @redo="middleEditRef?.redoActive()"
           @find="openFindDialog(false)"
@@ -310,5 +351,12 @@ onUnmounted(() => {
         @jump-line="(line) => middleEditRef?.goToActiveLine(line)"
     />
     <dev-tools-dialog v-model:open="devToolsOpen" v-model:tab="devToolsTab" :initial-text="devToolsInitialText" />
+    <print-dialog
+        v-model:open="printOpen"
+        :full-content="activeTabInfo?.content || ''"
+        :selected-content="printSelectedText"
+        :current-line="middleEditRef?.cursorStats?.line || 1"
+        :title="activeTabInfo?.title || 'EditFast'"
+    />
   </div>
 </template>

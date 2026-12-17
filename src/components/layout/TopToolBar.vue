@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  FilePlus2,  FolderOpen,  Save,  SaveAll,  Undo2,  Redo2,  Search,  Replace,
+  FilePlus2,  FolderOpen,  Save,  SaveAll, Printer,  Undo2,  Redo2,  Search,  Replace,
   Columns2, Eye
 } from '@lucide/vue'
 import { ButtonGroup } from '@/components/ui/button-group'
@@ -22,6 +22,7 @@ const emit = defineEmits<{
   (e: 'open-file'): void
   (e: 'save-file'): void
   (e: 'save-all'): void
+  (e: 'print'): void
   (e: 'undo'): void
   (e: 'redo'): void
   (e: 'find'): void
@@ -77,6 +78,17 @@ const { t } = useI18n()
           @click="emit('save-all')"
       >
         <SaveAll class="h-4 w-4" />
+      </Button>
+
+      <Button
+          variant="ghost"
+          size="icon"
+          class="h-7 w-7 rounded-none"
+          :disabled="!hasActiveTab"
+          :title="`${t('topMenu.file.print')} (Ctrl+P)`"
+          @click="emit('print')"
+      >
+        <Printer class="h-4 w-4" />
       </Button>
     </ButtonGroup>
 
