@@ -47,6 +47,7 @@
       "titleCase": "Capitalize Each Word",
       "sentenceCase": "Sentence case",
       "lineOps": "Line Operations",
+      "insertDateTime": "Insert Date/Time",
       "moveLineUp": "Move Line Up",
       "moveLineDown": "Move Line Down",
       "duplicateLine": "Duplicate Line Down",

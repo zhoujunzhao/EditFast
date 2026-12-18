@@ -77,6 +77,56 @@ export function formatLocalDateTime(date: Date, withMs = false): string {
   return withMs ? `${base}.${pad(date.getMilliseconds(), 3)}` : base
 }
 
+export type DateTimeFormatPreset =
+  | 'datetime'      // 2026-12-17 15:35:00 (默认 F5)
+  | 'date'          // 2026-12-17
+  | 'time'          // 15:35:00
+  | 'datetime-slash'// 2026/12/17 15:35:00
+  | 'date-cn'       // 2026年12月17日
+  | 'datetime-cn'   // 2026年12月17日 15时35分00秒
+  | 'compact'       // 20261217153500
+  | 'iso'           // 2026-12-17T15:35:00+08:00
+
+
+export function formatCurrentDateTimePreset(
+  preset: DateTimeFormatPreset = 'datetime',
+  date = new Date()
+): string {
+  const pad = (n: number, len = 2) => String(n).padStart(len, '0')
+  const Y = date.getFullYear()
+  const M = pad(date.getMonth() + 1)
+  const D = pad(date.getDate())
+  const h = pad(date.getHours())
+  const m = pad(date.getMinutes())
+  const s = pad(date.getSeconds())
+
+  switch (preset) {
+    case 'date':
+      return `${Y}-${M}-${D}`
+    case 'time':
+      return `${h}:${m}:${s}`
+    case 'datetime-slash':
+      return `${Y}/${M}/${D} ${h}:${m}:${s}`
+    case 'date-cn':
+      return `${Y}年${M}月${D}日`
+    case 'datetime-cn':
+      return `${Y}年${M}月${D}日 ${h}时${m}分${s}秒`
+    case 'compact':
+      return `${Y}${M}${D}${h}${m}${s}`
+    case 'iso': {
+      const offsetMin = -date.getTimezoneOffset()
+      const sign = offsetMin >= 0 ? '+' : '-'
+      const absMin = Math.abs(offsetMin)
+      const oh = pad(Math.floor(absMin / 60))
+      const om = pad(absMin % 60)
+      return `${Y}-${M}-${D}T${h}:${m}:${s}${sign}${oh}:${om}`
+    }
+    case 'datetime':
+    default:
+      return `${Y}-${M}-${D} ${h}:${m}:${s}`
+  }
+}
+
 // 解析 Unix 时间戳（自动兼容 10 位秒级 / 13 位毫秒级 / 负数时间戳）
 export function parseUnixTimestamp(raw: string): { seconds: number; milliseconds: number; date: Date } | null {
   const trimmed = raw.trim()

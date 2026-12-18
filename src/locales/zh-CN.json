@@ -47,6 +47,7 @@
       "titleCase": "每词第一个字母大写",
       "sentenceCase": "每句第一个字母大写",
       "lineOps": "行操作",
+      "insertDateTime": "插入日期/时间",
       "moveLineUp": "上移当前行",
       "moveLineDown": "下移当前行",
       "duplicateLine": "向下复制行",

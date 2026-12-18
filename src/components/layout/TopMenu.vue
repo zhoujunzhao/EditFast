@@ -3,14 +3,12 @@ import { ref, onMounted } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { message } from '@tauri-apps/plugin-dialog'
 import {
-  FileIcon, FolderIcon, InfoIcon, SaveIcon, SettingsIcon, Printer,
-  RedoIcon, UndoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, Search, Replace,
-  Braces, Minimize2, Binary, Link2, Languages, LogOut,
-  CaseSensitive, CaseLower, CaseUpper, ArrowUpDown, ALargeSmall, Type,
-  Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye,
-  Clock, Fingerprint, Hash, Wand2,
-  ArrowUp, ArrowDown, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide, ArrowDownWideNarrow,
-  ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText
+  FileIcon, FolderIcon, InfoIcon, SaveIcon, SettingsIcon, Printer, RedoIcon, UndoIcon,
+  Scissors, CopyIcon, ClipboardPaste, TextSelect, Search, Replace, Braces, Minimize2,
+  Binary, Link2, Languages, LogOut, CaseSensitive, CaseLower, CaseUpper, ArrowUpDown,
+  ALargeSmall, Type, Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye,
+  Clock, Fingerprint, Hash, Wand2, ArrowUp, ArrowDown, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide,
+  ArrowDownWideNarrow, ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -21,12 +19,13 @@ import { useI18n } from 'vue-i18n'
 import WindowControls from './WindowControls.vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { LANGUAGE_OPTIONS, type EditorLanguage } from '@/utils/languageHelper'
-import { type CaseTransformMode } from '@/utils/textTools'
+import { formatCurrentDateTimePreset, type CaseTransformMode, type DateTimeFormatPreset } from '@/utils/textTools'
 import type { LineOperationType } from '@/utils/lineOperations'
 import { useAppSettings } from '@/composables/useAppSettings'
 
 const appWindow = getCurrentWindow()
 const { appSettings } = useAppSettings()
+const menuNow = ref(new Date())
 
 defineProps<{
   currentEncoding: string
@@ -36,6 +35,10 @@ defineProps<{
   isCompareMode?: boolean
   canPreview?: boolean
 }>()
+
+const refreshMenuNow = () => {
+  menuNow.value = new Date()
+}
 
 const emit = defineEmits<{
   (e: 'new-file'): void
@@ -63,6 +66,7 @@ const emit = defineEmits<{
   (e: 'sync-settings'): void
   (e: 'transform-case', mode: CaseTransformMode): void
   (e: 'line-op', op: LineOperationType): void
+  (e: 'insert-datetime', preset: DateTimeFormatPreset): void
   (e: 'toggle-compare'): void
   (e: 'go-to-line'): void
   (e: 'toggle-preview'): void
@@ -143,7 +147,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
       </MenubarMenu>
 
       <!--编辑菜单-->
-      <MenubarMenu>
+      <MenubarMenu @update:model-value="refreshMenuNow">
         <MenubarTrigger>{{ t('topMenu.edit.self') }}</MenubarTrigger>
         <MenubarContent>
           <MenubarGroup>
@@ -257,6 +261,43 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
                 </MenubarItem>
                 <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'join')">
                   <WrapText /> {{ t('topMenu.edit.joinLines') }}
+                </MenubarItem>
+              </MenubarSubContent>
+            </MenubarSub>
+            <MenubarSeparator />
+
+            <MenubarSub>
+              <MenubarSubTrigger :disabled="!hasActiveTab || !!isLargePreview" class="gap-2" @pointerenter="refreshMenuNow">
+                <CalendarClock class="h-4 w-4 text-muted-foreground" />
+                <span>{{ t('topMenu.edit.insertDateTime') }}</span>
+              </MenubarSubTrigger>
+              <MenubarSubContent class="w-64">
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('insert-datetime', 'datetime')">
+                  <span>{{ formatCurrentDateTimePreset('datetime', menuNow) }}</span>
+                  <MenubarShortcut>F5</MenubarShortcut>
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('insert-datetime', 'date')">
+                  <span>{{ formatCurrentDateTimePreset('date', menuNow) }}</span>
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('insert-datetime', 'time')">
+                  <span>{{ formatCurrentDateTimePreset('time', menuNow) }}</span>
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('insert-datetime', 'datetime-slash')">
+                  <span>{{ formatCurrentDateTimePreset('datetime-slash', menuNow) }}</span>
+                </MenubarItem>
+                <MenubarSeparator />
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('insert-datetime', 'date-cn')">
+                  <span>{{ formatCurrentDateTimePreset('date-cn', menuNow) }}</span>
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('insert-datetime', 'datetime-cn')">
+                  <span>{{ formatCurrentDateTimePreset('datetime-cn', menuNow) }}</span>
+                </MenubarItem>
+                <MenubarSeparator />
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('insert-datetime', 'compact')">
+                  <span>{{ formatCurrentDateTimePreset('compact', menuNow) }}</span>
+                </MenubarItem>
+                <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('insert-datetime', 'iso')">
+                  <span>{{ formatCurrentDateTimePreset('iso', menuNow) }}</span>
                 </MenubarItem>
               </MenubarSubContent>
             </MenubarSub>

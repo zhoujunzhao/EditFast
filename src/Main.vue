@@ -204,6 +204,14 @@ const handleKeydown = (e: KeyboardEvent) => {
     if (isEditableTab.value) void middleEditRef.value?.formatActiveCode()
     return
   }
+
+  // F5 快捷键 插入日期时间
+  if (e.key === 'F5' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+    e.preventDefault()
+    if (isEditableTab.value) middleEditRef.value?.insertActiveDateTime('datetime')
+    return
+  }
+
 }
 
 const handleJumpLargeHit = async (offset: number, opts: SearchOptions) => {
@@ -267,6 +275,7 @@ onUnmounted(() => {
           @sync-settings="middleEditRef?.syncSession()"
           @transform-case="(mode) => middleEditRef?.transformActiveCase(mode)"
           @line-op="(op) => middleEditRef?.runActiveLineOp(op)"
+          @insert-datetime="(preset) => middleEditRef?.insertActiveDateTime(preset)"
           @toggle-compare="middleEditRef?.toggleCompareMode()"
           @go-to-line="goToLineOpen = true"
           @toggle-preview="middleEditRef?.toggleActivePreview()"

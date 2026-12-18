@@ -17,30 +17,9 @@ import { search, highlightSelectionMatches } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { writeText, readText } from '@tauri-apps/plugin-clipboard-manager'
 import {
-  UndoIcon,
-  RedoIcon,
-  Scissors,
-  CopyIcon,
-  ClipboardPaste,
-  TextSelect,
-  SaveIcon,
-  X,
-  Rows3,
-  ArrowUp,
-  ArrowDown,
-  CopyPlus,
-  Trash2,
-  ArrowUpAZ,
-  ArrowDownZA,
-  ArrowUpNarrowWide,
-  ArrowDownWideNarrow,
-  ArrowUpDown,
-  ListChecks,
-  ListMinus,
-  Eraser,
-  FoldVertical,
-  Space,
-  WrapText
+  UndoIcon, RedoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, SaveIcon, X, Rows3, ArrowUp,
+  ArrowDown, CopyPlus, Trash2, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide, ArrowDownWideNarrow, ArrowUpDown,
+  ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock
 } from '@lucide/vue'
 import {
   ContextMenu,
@@ -71,13 +50,14 @@ import {
   type EditorLanguage
 } from '@/utils/languageHelper'
 import { useAppSettings, resolveIndentForLanguage } from '@/composables/useAppSettings'
-import { transformTextCase, type CaseTransformMode } from '@/utils/textTools'
+import { transformTextCase, formatCurrentDateTimePreset, type CaseTransformMode, type DateTimeFormatPreset} from '@/utils/textTools'
 import { EDITOR_LIGHT_MODE_SIZE } from '@/utils/fileLimits'
 import { formatCodeSmart } from '@/utils/codeFormatter'
 import { executeLineOperation, type LineOperationType } from '@/utils/lineOperations'
 
 let isProgrammaticScroll = false
 let scrollUnlockRaf = 0
+const menuNow = ref(new Date())
 
 export interface CursorStats {
   line: number
@@ -86,7 +66,7 @@ export interface CursorStats {
   totalLines: number
 }
 
-export type { SearchOptions, MatchLineItem, LineOperationType }
+export type { SearchOptions, MatchLineItem, LineOperationType, DateTimeFormatPreset }
 
 const indentCompartment = new Compartment()
 
@@ -339,11 +319,14 @@ const getSelectedText = () => {
 }
 
 const handleContextMenuOpen = (isOpen: boolean) => {
-  if (isOpen && view) {
-    const { from, to } = view.state.selection.main
-    hasSelection.value = from !== to
-    canUndo.value = undoDepth(view.state) > 0
-    canRedo.value = redoDepth(view.state) > 0
+  if (isOpen) {
+    menuNow.value = new Date()
+    if (view) {
+      const { from, to } = view.state.selection.main
+      hasSelection.value = from !== to
+      canUndo.value = undoDepth(view.state) > 0
+      canRedo.value = redoDepth(view.state) > 0
+    }
   }
 }
 
@@ -414,6 +397,18 @@ const runLineOperation = (op: LineOperationType) => {
 const duplicateLines = () => runLineOperation('duplicate-down')
 const deleteLines = () => runLineOperation('delete')
 
+const insertDateTime = (preset: DateTimeFormatPreset = 'datetime') => {
+  if (!view || props.readonly) return
+  const text = formatCurrentDateTimePreset(preset)
+  const { from, to } = view.state.selection.main
+  view.dispatch({
+    changes: { from, to, insert: text },
+    selection: { anchor: from + text.length },
+    scrollIntoView: true
+  })
+  view.focus()
+}
+
 const formatCode = async (): Promise<'cli' | 'builtin' | null> => {
   if (!view || props.readonly) return null
   const resolvedLang = props.language || detectLanguageByFileName(props.fileName)
@@ -451,7 +446,7 @@ const setScrollRatio = (ratio: number) => {
 
 defineExpose({
   focus, undo, redo, cut, copy, paste, selectAll, transformCase,
-  runLineOperation, duplicateLines, deleteLines, goToLine,
+  runLineOperation, duplicateLines, deleteLines, goToLine, insertDateTime,
   getSelectedText,
   refreshLayout, setScrollRatio, formatCode,
   syncSearchQuery: (opts: SearchOptions) => syncCmSearchQuery(view, opts),
@@ -475,6 +470,7 @@ defineExpose({
       />
     </ContextMenuTrigger>
 
+    <!--回退/重做-->
     <ContextMenuContent class="w-44 rounded-none">
       <ContextMenuItem class="rounded-none text-xs" :disabled="!canUndo" @click="undo">
         <UndoIcon class="h-3.5 w-3.5" />
@@ -486,9 +482,9 @@ defineExpose({
         <span>{{ t('topMenu.edit.redo') }}</span>
         <ContextMenuShortcut>Ctrl+Y</ContextMenuShortcut>
       </ContextMenuItem>
-
       <ContextMenuSeparator />
 
+      <!--剪切/复制/粘贴-->
       <ContextMenuItem class="rounded-none text-xs" :disabled="!hasSelection || !!readonly" @click="cut">
         <Scissors class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.edit.cut') }}</span>
@@ -504,17 +500,17 @@ defineExpose({
         <span>{{ t('topMenu.edit.paste') }}</span>
         <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
       </ContextMenuItem>
-
       <ContextMenuSeparator />
 
+      <!--全选-->
       <ContextMenuItem class="rounded-none text-xs" :disabled="!modelValue" @click="selectAll">
         <TextSelect class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.edit.selectAll') }}</span>
         <ContextMenuShortcut>Ctrl+A</ContextMenuShortcut>
       </ContextMenuItem>
-
       <ContextMenuSeparator />
 
+      <!--行操作-->
       <ContextMenuSub>
         <ContextMenuSubTrigger :disabled="!!readonly" class="rounded-none text-xs gap-2">
           <Rows3 class="h-3.5 w-3.5 text-muted-foreground" />
@@ -600,9 +596,47 @@ defineExpose({
           </ContextMenuItem>
         </ContextMenuSubContent>
       </ContextMenuSub>
-
       <ContextMenuSeparator />
 
+      <!--日期时间-->
+      <ContextMenuSub>
+        <ContextMenuSubTrigger :disabled="!!readonly" class="rounded-none text-xs gap-2">
+          <CalendarClock class="h-3.5 w-3.5 text-muted-foreground" />
+          <span>{{ t('topMenu.edit.insertDateTime') }}</span>
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent class="w-60 rounded-none">
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="insertDateTime('datetime')">
+            <span>{{ formatCurrentDateTimePreset('datetime', menuNow) }}</span>
+            <ContextMenuShortcut>F5</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="insertDateTime('date')">
+            <span>{{ formatCurrentDateTimePreset('date', menuNow) }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="insertDateTime('time')">
+            <span>{{ formatCurrentDateTimePreset('time', menuNow) }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="insertDateTime('datetime-slash')">
+            <span>{{ formatCurrentDateTimePreset('datetime-slash', menuNow) }}</span>
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="insertDateTime('date-cn')">
+            <span>{{ formatCurrentDateTimePreset('date-cn', menuNow) }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="insertDateTime('datetime-cn')">
+            <span>{{ formatCurrentDateTimePreset('datetime-cn', menuNow) }}</span>
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="insertDateTime('compact')">
+            <span>{{ formatCurrentDateTimePreset('compact', menuNow) }}</span>
+          </ContextMenuItem>
+          <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="insertDateTime('iso')">
+            <span>{{ formatCurrentDateTimePreset('iso', menuNow) }}</span>
+          </ContextMenuItem>
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+      <ContextMenuSeparator />
+
+      <!--保存-->
       <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="emit('save')">
         <SaveIcon class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.file.save') }}</span>
@@ -617,6 +651,7 @@ defineExpose({
         <X class="h-3.5 w-3.5" />
         <span>{{ t('tabs.closeCurrent') }}</span>
       </ContextMenuItem>
+
     </ContextMenuContent>
   </ContextMenu>
 </template>

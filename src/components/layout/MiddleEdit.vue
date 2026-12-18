@@ -2,32 +2,35 @@
 import { ref, computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  Plus, X, ArrowUpDown, Loader2, Pin,
-  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning
+  Plus, X, ArrowUpDown, Loader2, Pin, ChevronLeft, ChevronRight, ChevronsLeft,
+  ChevronsRight, FileWarning
 } from '@lucide/vue'
 import { message } from '@tauri-apps/plugin-dialog'
-import CodeEditor, { type SearchOptions, type MatchLineItem, type CursorStats, type LineOperationType } from '@/components/layout/CodeEditor.vue'
+import
+  CodeEditor,
+  { type SearchOptions, type MatchLineItem,
+    type CursorStats, type LineOperationType
+  } from '@/components/layout/CodeEditor.vue'
 import TabContextMenu from '@/components/layout/TabContextMenu.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { useEditorTabs } from '@/composables/useEditorTabs'
 import { useTabDragSort } from '@/composables/useTabDragSort'
-import type { CaseTransformMode } from '@/utils/textTools'
+import type { CaseTransformMode, DateTimeFormatPreset } from '@/utils/textTools'
 import CompareView from '@/components/layout/CompareView.vue'
 import PreviewPane from '@/components/layout/PreviewPane.vue'
 import { detectExtensionByContent } from '@/utils/languageHelper'
+
 
 const MIN_TAB_WIDTH = 60
 const MAX_TAB_WIDTH = 120
 const { t } = useI18n()
 
 const {
-  tabs, activeTab, tabPosition, currentTab, hasDirtyTabs,
-  syncSession, addTab, openFile, saveActiveFile, saveActiveFileAs,
-  saveAllFiles, setActiveEncoding, removeTab, closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab,
-  togglePosition, handleContentChange, flushAllCaches, handleDroppedPaths, moveTab,
-  formatActiveJson, minifyActiveJson, setWindowState, setActiveLanguage, loadLargePreviewChunk,
-  setActiveLineEnding
+  tabs, activeTab, tabPosition, currentTab, hasDirtyTabs, syncSession, addTab, openFile, saveActiveFile, saveActiveFileAs,
+  saveAllFiles, setActiveEncoding, removeTab, closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab, togglePosition,
+  handleContentChange, flushAllCaches, handleDroppedPaths, moveTab, formatActiveJson, minifyActiveJson, setWindowState,
+  setActiveLanguage, loadLargePreviewChunk, setActiveLineEnding
 } = useEditorTabs()
 
 const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = useTabDragSort(moveTab)
@@ -39,6 +42,10 @@ const previewTabIds = ref<Set<string>>(new Set())
 const previewSyncScroll = ref(true)
 const previewSplitPercent = ref(50)
 const isResizingPreview = ref(false)
+
+const insertActiveDateTime = (preset: DateTimeFormatPreset = 'datetime') => {
+  if (activeTab.value) editorRefs.get(activeTab.value)?.insertDateTime(preset)
+}
 
 const startResizePreview = (e: PointerEvent) => {
   e.preventDefault()
@@ -259,7 +266,7 @@ defineExpose({
   jumpToLargeFileOffset,
   isCompareMode, toggleCompareMode,
   collectAllMatches, jumpToMatchRange, setActiveLineEnding,
-  cursorStats, goToActiveLine,
+  cursorStats, goToActiveLine, insertActiveDateTime,
   canPreviewActive, isActivePreviewOpen, toggleActivePreview,
   formatActiveCode
 })
