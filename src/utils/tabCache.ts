@@ -74,6 +74,7 @@ export interface SessionData {
   tabPosition: 'top' | 'bottom'
   windowState?: WindowState
   appSettings?: AppSettings
+  recentFiles?: string[]
   tabs: Omit<TabItem, 'content' | 'isLoading' | 'loadProgress'>[]
 }
 
@@ -162,6 +163,7 @@ export async function loadSessionFromTemp(): Promise<{
   tabPosition: 'top' | 'bottom'
   windowState?: WindowState
   appSettings?: AppSettings
+  recentFiles?: string[]
 } | null> {
   try {
     const configDir = await getConfigDir()
@@ -170,7 +172,19 @@ export async function loadSessionFromTemp(): Promise<{
 
     const raw = await readTextFile(configFile)
     const session: SessionData = JSON.parse(raw)
-    if (!Array.isArray(session.tabs) || session.tabs.length === 0) return null
+    const recentFiles = Array.isArray(session.recentFiles)
+      ? session.recentFiles.filter((p): p is string => typeof p === 'string' && p.length > 0)
+      : []
+    if (!Array.isArray(session.tabs) || session.tabs.length === 0) {
+      return {
+        tabs: [],
+        activeTab: '',
+        tabPosition: session.tabPosition || 'top',
+        windowState: session.windowState,
+        appSettings: session.appSettings,
+        recentFiles
+      }
+    }
 
     const tabs: TabItem[] = []
     for (const meta of session.tabs) {
@@ -252,7 +266,8 @@ export async function loadSessionFromTemp(): Promise<{
       activeTab: session.activeTab || (firstRestored ? firstRestored.id : ''),
       tabPosition: session.tabPosition || 'top',
       windowState: session.windowState,
-      appSettings: session.appSettings
+      appSettings: session.appSettings,
+      recentFiles
     }
   } catch (e) {
     console.error('读取临时缓存失败:', e)

@@ -214,13 +214,20 @@ export function useEditorTabs() {
       if (cached.appSettings) {
         hydrateSettings(cached.appSettings)
       }
-      tabs.value = cached.tabs
-      activeTab.value = cached.activeTab
-      tabPosition.value = cached.tabPosition
+      if (cached.recentFiles) {
+        session.recentFiles.value = cached.recentFiles
+      }
       if (cached.windowState) {
         session.windowState.value = cached.windowState
       }
-      tabs.value.forEach(fileOps.bindFileWatcher)
+      if (cached.tabs.length > 0) {
+        tabs.value = cached.tabs
+        activeTab.value = cached.activeTab
+        tabPosition.value = cached.tabPosition
+        tabs.value.forEach(fileOps.bindFileWatcher)
+      } else {
+        await addTab()
+      }
     } else {
       await addTab()
     }
@@ -262,6 +269,7 @@ export function useEditorTabs() {
     closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab,
     setActiveEncoding, togglePosition, handleContentChange, setActiveLanguage,
     loadLargePreviewChunk: fileOps.loadLargePreviewChunk,
-    setActiveLineEnding: fileOps.changeTabLineEnding
+    setActiveLineEnding: fileOps.changeTabLineEnding,
+    recentFiles: session.recentFiles,openRecentFile: fileOps.openRecentFile,clearRecentFiles: session.clearRecentFiles
   }
 }

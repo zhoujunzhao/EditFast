@@ -30,7 +30,7 @@ const {
   tabs, activeTab, tabPosition, currentTab, hasDirtyTabs, syncSession, addTab, openFile, saveActiveFile, saveActiveFileAs,
   saveAllFiles, setActiveEncoding, removeTab, closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab, togglePosition,
   handleContentChange, flushAllCaches, handleDroppedPaths, moveTab, formatActiveJson, minifyActiveJson, setWindowState,
-  setActiveLanguage, loadLargePreviewChunk, setActiveLineEnding
+  setActiveLanguage, loadLargePreviewChunk, setActiveLineEnding, recentFiles, openRecentFile, clearRecentFiles
 } = useEditorTabs()
 
 const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = useTabDragSort(moveTab)
@@ -263,7 +263,7 @@ defineExpose({
   setActiveEncoding, flushAllCaches, handleDroppedPaths, formatActiveJson, minifyActiveJson,
   setWindowState, setActiveLanguage, syncSession,
   transformActiveCase, runActiveLineOp, duplicateActiveLines, deleteActiveLines,
-  jumpToLargeFileOffset,
+  jumpToLargeFileOffset, recentFiles, openRecentFile, clearRecentFiles,
   isCompareMode, toggleCompareMode,
   collectAllMatches, jumpToMatchRange, setActiveLineEnding,
   cursorStats, goToActiveLine, insertActiveDateTime,

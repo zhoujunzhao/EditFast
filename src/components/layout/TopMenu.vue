@@ -8,7 +8,8 @@ import {
   Binary, Link2, Languages, LogOut, CaseSensitive, CaseLower, CaseUpper, ArrowUpDown,
   ALargeSmall, Type, Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye,
   Clock, Fingerprint, Hash, Wand2, ArrowUp, ArrowDown, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide,
-  ArrowDownWideNarrow, ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock
+  ArrowDownWideNarrow, ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock,
+  History
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -34,6 +35,7 @@ defineProps<{
   isLargePreview?: boolean
   isCompareMode?: boolean
   canPreview?: boolean
+  recentFiles?: string[]
 }>()
 
 const refreshMenuNow = () => {
@@ -72,6 +74,8 @@ const emit = defineEmits<{
   (e: 'toggle-preview'): void
   (e: 'open-devtools', tab: 'timestamp' | 'uuid' | 'hash'): void
   (e: 'format-code'): void
+  (e: 'open-recent', path: string): void
+  (e: 'clear-recent'): void
 }>()
 
 const { t, locale } = useI18n()
@@ -111,7 +115,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
 </script>
 <template>
   <div class="flex h-9 w-full items-center justify-between border-b bg-background select-none">
-    <Menubar class="border-none bg-transparent shadow-none h-9 px-1">
+    <Menubar class="border-none bg-transparent shadow-none h-9 px-1" @update:model-value="refreshMenuNow">
 
       <!--文件菜单-->
       <MenubarMenu>
@@ -123,7 +127,35 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
           <MenubarItem @click="emit('open-file')">
             <FolderIcon /> {{ t('topMenu.file.open') }} <MenubarShortcut>Ctrl+O</MenubarShortcut>
           </MenubarItem>
+          <MenubarSub>
+            <MenubarSubTrigger class="gap-2">
+              <History class="h-4 w-4 text-muted-foreground" />
+              <span>{{ t('topMenu.file.recentFiles') }}</span>
+            </MenubarSubTrigger>
+            <MenubarSubContent class="w-72">
+              <template v-if="recentFiles && recentFiles.length > 0">
+                <MenubarItem
+                    v-for="filePath in recentFiles"
+                    :key="filePath"
+                    :title="filePath"
+                    @click="emit('open-recent', filePath)"
+                >
+                  <FileIcon class="shrink-0" />
+                  <span class="truncate">{{ filePath.split(/[/\\]/).pop() || filePath }}</span>
+                </MenubarItem>
+                <MenubarSeparator />
+                <MenubarItem @click="emit('clear-recent')">
+                  <Trash2 class="shrink-0" />
+                  <span>{{ t('topMenu.file.clearRecent') }}</span>
+                </MenubarItem>
+              </template>
+              <MenubarItem v-else disabled>
+                <span>{{ t('topMenu.file.noRecentFiles') }}</span>
+              </MenubarItem>
+            </MenubarSubContent>
+          </MenubarSub>
           <MenubarSeparator />
+
           <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('save-file')">
             <SaveIcon /> {{ t('topMenu.file.save') }} <MenubarShortcut>Ctrl+S</MenubarShortcut>
           </MenubarItem>
@@ -147,7 +179,7 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
       </MenubarMenu>
 
       <!--编辑菜单-->
-      <MenubarMenu @update:model-value="refreshMenuNow">
+      <MenubarMenu>
         <MenubarTrigger>{{ t('topMenu.edit.self') }}</MenubarTrigger>
         <MenubarContent>
           <MenubarGroup>

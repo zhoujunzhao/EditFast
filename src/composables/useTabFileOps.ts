@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { basename } from '@tauri-apps/api/path'
 import { ask, message, open } from '@tauri-apps/plugin-dialog'
+import { exists } from '@tauri-apps/plugin-fs'
 import {
   getFileFingerprint,
   MAX_FULL_EDIT_SIZE,
@@ -25,6 +26,8 @@ export function useTabFileOps(
   deps: {
     syncSession: () => Promise<void>
     cacheTabImmediately: (tab: TabItem, needSyncMeta?: boolean) => Promise<void>
+    addRecentFile: (filePath: string) => Promise<void>
+    removeRecentFile: (filePath: string) => Promise<void>
     resolveCachedContentIfValid: (
       filePath: string,
       currentFp: { mtime: number | null; size: number } | null
@@ -171,6 +174,7 @@ export function useTabFileOps(
     reactiveTab.lineEnding = detectLineEnding(reactiveTab.content)
 
     await deps.syncSession()
+    await deps.addRecentFile(selected)
     bindFileWatcher(reactiveTab)
   }
 
@@ -281,6 +285,18 @@ export function useTabFileOps(
   const detectLineEnding = (text: string): 'CRLF' | 'LF' =>
     text.includes('\r\n') ? 'CRLF' : 'LF'
 
+  const openRecentFile = async (filePath: string) => {
+    if (!(await exists(filePath))) {
+      await deps.removeRecentFile(filePath)
+      await message(t('topMenu.file.recentFileMissing', { path: filePath }), {
+        title: t('topMenu.file.recentFiles'),
+        kind: 'warning'
+      })
+      return
+    }
+    await enqueueFilesToOpen([filePath])
+  }
+
   return {
     watcher,
     bindFileWatcher,
@@ -288,6 +304,7 @@ export function useTabFileOps(
     openFile,
     handleDroppedPaths,
     loadLargePreviewChunk,
+    openRecentFile,
     ...saverOps
   }
 }

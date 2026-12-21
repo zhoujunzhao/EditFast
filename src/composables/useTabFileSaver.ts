@@ -25,6 +25,7 @@ export function useTabFileSaver(
   deps: {
     syncSession: () => Promise<void>
     cacheTabImmediately: (tab: TabItem, needSyncMeta?: boolean) => Promise<void>
+    addRecentFile: (filePath: string) => Promise<void>
   }
 ) {
   const { t } = useI18n()
@@ -88,6 +89,7 @@ export function useTabFileSaver(
       if (detected !== 'plaintext' || !tab.language) {
         tab.language = detected
       }
+      await deps.addRecentFile(tab.filePath)
       bindFileWatcher(tab)
     }
     return true
@@ -122,6 +124,7 @@ export function useTabFileSaver(
 
     await removeTabTempFile(currentTab.value.id)
     await deps.syncSession()
+    await deps.addRecentFile(currentTab.value.filePath)
     bindFileWatcher(currentTab.value)
   }
 

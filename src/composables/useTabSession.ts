@@ -34,7 +34,8 @@ export function useTabSession(
         tabPosition: tabPosition.value,
         tabs: tabs.value.map(({ content, isLoading, loadProgress, ...meta }) => meta),
         windowState: windowState.value,
-        appSettings: { ...appSettings }
+        appSettings: { ...appSettings },
+        recentFiles: recentFiles.value
       })
     } catch (e) {
       console.error('同步配置文件失败:', e)
@@ -99,12 +100,42 @@ export function useTabSession(
     }
   }
 
+  const recentFiles = ref<string[]>([])
+  const MAX_RECENT_FILES = 15
+
+  const addRecentFile = async (filePath: string) => {
+    const trimmed = filePath.trim()
+    if (!trimmed) return
+    const next = [trimmed, ...recentFiles.value.filter(p => p !== trimmed)].slice(0, MAX_RECENT_FILES)
+    recentFiles.value = next
+    await syncSession()
+  }
+
+  const removeRecentFile = async (filePath: string) => {
+    const next = recentFiles.value.filter(p => p !== filePath)
+    if (next.length !== recentFiles.value.length) {
+      recentFiles.value = next
+      await syncSession()
+    }
+  }
+
+  const clearRecentFiles = async () => {
+    if (recentFiles.value.length === 0) return
+    recentFiles.value = []
+    await syncSession()
+  }
+
+
   return {
     syncSession,
     cacheTabImmediately,
     flushAllCaches,
     resolveCachedContentIfValid,
     windowState,
-    setWindowState
+    setWindowState,
+    recentFiles,
+    addRecentFile,
+    removeRecentFile,
+    clearRecentFiles
   }
 }
