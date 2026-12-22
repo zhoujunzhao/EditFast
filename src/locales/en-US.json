@@ -34,7 +34,7 @@
       "printBtn": "Print(P)",
       "printInvalidPages": "Please enter valid page numbers (1 ~ {max})",
       "printError": "Print failed:\n{error}",
-            "exit": "Exit"
+      "exit": "Exit"
     },
     "edit": {
       "self": "Edit",
@@ -248,7 +248,16 @@
     "saved": "Saved",
     "ready": "Ready",
     "chars": "Characters",
-    "toggleLineEndingTip": "Click to switch line ending format (CRLF / LF)"
+    "toggleLineEndingTip": "Click to switch line ending format (CRLF / LF)",
+    "chars": "Characters",
+    "statsTip": "Click to view detailed text statistics",
+    "statsTitle": "Text Statistics",
+    "totalChars": "Total Characters",
+    "nonWhitespaceChars": "Non-whitespace Chars",
+    "chineseChars": "Chinese Characters",
+    "englishWords": "English Words",
+    "lineCount": "Total Lines"
+
   },
   "cm": {
     "Find": "Find",

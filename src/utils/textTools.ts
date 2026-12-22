@@ -241,3 +241,39 @@ export function computeMd5Hex(text: string): string {
 
   return `${toHex(a0)}${toHex(b0)}${toHex(c0)}${toHex(d0)}`
 }
+
+export interface TextStatsResult {
+  totalChars: number
+  nonWhitespaceChars: number
+  chineseChars: number
+  englishWords: number
+  lines: number
+}
+
+export function computeTextStats(text: string): TextStatsResult {
+  if (!text) {
+    return {
+      totalChars: 0,
+      nonWhitespaceChars: 0,
+      chineseChars: 0,
+      englishWords: 0,
+      lines: 0
+    }
+  }
+
+  const totalChars = text.length
+  const nonWhitespaceChars = text.replace(/\s/g, '').length
+  const chineseMatches = text.match(/[\u4e00-\u9fa5\u3400-\u4dbf\uf900-\ufaff]/g)
+  const chineseChars = chineseMatches ? chineseMatches.length : 0
+  const englishMatches = text.match(/[a-zA-Z]+(?:['’-][a-zA-Z]+)*/g)
+  const englishWords = englishMatches ? englishMatches.length : 0
+  const lines = text.split(/\r\n|\r|\n/).length
+
+  return {
+    totalChars,
+    nonWhitespaceChars,
+    chineseChars,
+    englishWords,
+    lines
+  }
+}

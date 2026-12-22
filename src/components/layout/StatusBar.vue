@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Copy, Check } from '@lucide/vue'
+import { writeText } from '@tauri-apps/plugin-clipboard-manager'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { TabItem } from '@/utils/tabCache'
 import { getLanguageLabel } from '@/utils/languageHelper'
+import { computeTextStats } from '@/utils/textTools'
 import type { CursorStats } from './CodeEditor.vue'
 
 const props = defineProps<{
@@ -15,6 +19,33 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const statsOpen = ref(false)
+const copiedStats = ref(false)
+
+const textStats = computed(() =>
+    computeTextStats(props.activeTabInfo?.content || '')
+)
+
+const copyStatsSummary = async () => {
+  const s = textStats.value
+  const summary = [
+    `${t('status.totalChars')}: ${s.totalChars}`,
+    `${t('status.nonWhitespaceChars')}: ${s.nonWhitespaceChars}`,
+    `${t('status.chineseChars')}: ${s.chineseChars}`,
+    `${t('status.englishWords')}: ${s.englishWords}`,
+    `${t('status.lineCount')}: ${s.lines}`
+  ].join('\n')
+
+  try {
+    await writeText(summary)
+  } catch {
+    await navigator.clipboard.writeText(summary)
+  }
+  copiedStats.value = true
+  setTimeout(() => {
+    copiedStats.value = false
+  }, 1500)
+}
 
 const charCount = computed(() => {
   return props.activeTabInfo ? props.activeTabInfo.content.length : 0
@@ -72,7 +103,61 @@ const handleToggleLineEnding = () => {
       {{ currentLineEnding }}
     </button>
     <span class="border-l pl-3 border-border">{{ activeTabInfo.encoding }}</span>
-    <span class="border-l pl-3 border-border">{{ t('status.chars') }}: {{ charCount }}</span>
+    <Popover v-model:open="statsOpen">
+      <PopoverTrigger as-child>
+        <button
+            type="button"
+            :title="t('status.statsTip')"
+            class="border-l pl-3 border-border hover:text-foreground cursor-pointer"
+        >
+          {{ t('status.chars') }}: {{ charCount }}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+          side="top"
+          align="end"
+          :side-offset="8"
+          class="w-60 rounded-none p-3 text-xs shadow-lg select-none"
+      >
+        <div class="flex items-center justify-between border-b border-border pb-1.5 mb-2">
+          <span class="font-medium text-foreground">{{ t('status.statsTitle') }}</span>
+          <button
+              type="button"
+              :title="t('topMenu.tools.copyResult')"
+              class="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+              @click="copyStatsSummary"
+          >
+            <Check v-if="copiedStats" class="h-3 w-3 text-emerald-500" />
+            <Copy v-else class="h-3 w-3" />
+            <span>{{ copiedStats ? t('topMenu.tools.copied') : t('topMenu.tools.copyResult') }}</span>
+          </button>
+        </div>
+
+        <div class="space-y-1.5 font-mono">
+          <div class="flex items-center justify-between">
+            <span class="text-muted-foreground font-sans">{{ t('status.totalChars') }}</span>
+            <span class="text-foreground font-medium">{{ textStats.totalChars }}</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-muted-foreground font-sans">{{ t('status.nonWhitespaceChars') }}</span>
+            <span class="text-foreground font-medium">{{ textStats.nonWhitespaceChars }}</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-muted-foreground font-sans">{{ t('status.chineseChars') }}</span>
+            <span class="text-foreground font-medium">{{ textStats.chineseChars }}</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-muted-foreground font-sans">{{ t('status.englishWords') }}</span>
+            <span class="text-foreground font-medium">{{ textStats.englishWords }}</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-muted-foreground font-sans">{{ t('status.lineCount') }}</span>
+            <span class="text-foreground font-medium">{{ textStats.lines }}</span>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+
   </div>
 
 </template>

@@ -248,7 +248,16 @@
     "saved": "已保存",
     "ready": "就绪",
     "chars": "字符数",
-    "toggleLineEndingTip": "点击切换行尾换行符格式 (CRLF / LF)"
+    "toggleLineEndingTip": "点击切换行尾换行符格式 (CRLF / LF)",
+    "chars": "字符数",
+    "statsTip": "点击查看详细文本统计",
+    "statsTitle": "文本统计",
+    "totalChars": "总字符数",
+    "nonWhitespaceChars": "非空字符数",
+    "chineseChars": "中文字数",
+    "englishWords": "英文单词数",
+    "lineCount": "总行数"
+
   },
   "cm": {
     "Find": "查找",
