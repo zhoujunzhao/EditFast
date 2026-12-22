@@ -159,7 +159,10 @@ if (shouldTag) {
   const tagMsgFile = '.git/TAG_RELEASE_MSG'
   await Bun.write(tagMsgFile, tagMessage)
   try {
-    runCmd(['git', 'tag', '-a', tagName, '-F', tagMsgFile], `创建标签 ${tagName} 失败（可能标签已存在）`)
+    runCmd(
+      ['git', 'tag', '-a', tagName, '--cleanup=verbatim', '-F', tagMsgFile],
+      `创建标签 ${tagName} 失败（可能标签已存在）`
+    )
   } finally {
     await unlink(tagMsgFile).catch(() => {})
   }
