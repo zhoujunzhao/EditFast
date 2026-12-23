@@ -69,7 +69,8 @@
       "collapseEmptyLines": "Collapse Blank Lines",
       "trimLineWhitespace": "Trim Leading & Trailing Whitespace",
       "joinLines": "Join Lines",
-      "showWhitespace": "Show Whitespace & Line Endings"
+      "showWhitespace": "Show Whitespace & Line Endings",
+      "toggleTodo": "Toggle Todo (- [ ] / - [x])"
     },
     "search": {
       "self": "Search",
@@ -247,7 +248,6 @@
     "dirtyCached": "Unsaved changes (Auto-cached)",
     "saved": "Saved",
     "ready": "Ready",
-    "chars": "Characters",
     "toggleLineEndingTip": "Click to switch line ending format (CRLF / LF)",
     "chars": "Characters",
     "statsTip": "Click to view detailed text statistics",

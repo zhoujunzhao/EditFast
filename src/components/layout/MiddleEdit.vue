@@ -512,6 +512,7 @@ watch(activeTab, () => {
                       :sync-scroll="previewSyncScroll"
                       :class="isResizingPreview ? 'pointer-events-none select-none' : ''"
                       class="flex-1 h-full min-h-0 min-w-0"
+                      @update:content="(val) => handleContentChange(tab.id, val)"
                       @toggle-sync-scroll="previewSyncScroll = !previewSyncScroll"
                       @scroll-ratio="handlePreviewScrollRatio"
                       @close="closeActivePreview"

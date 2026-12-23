@@ -9,7 +9,7 @@ import {
   ALargeSmall, Type, Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye,
   Clock, Fingerprint, Hash, Wand2, ArrowUp, ArrowDown, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide,
   ArrowDownWideNarrow, ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock,
-  History
+  History, CheckSquare
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -333,6 +333,11 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
                 </MenubarItem>
               </MenubarSubContent>
             </MenubarSub>
+            <MenubarSeparator />
+
+            <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('line-op', 'toggle-todo')">
+              <CheckSquare /> {{ t('topMenu.edit.toggleTodo') }} <MenubarShortcut>Ctrl+Enter</MenubarShortcut>
+            </MenubarItem>
             <MenubarSeparator />
 
             <MenubarCheckboxItem

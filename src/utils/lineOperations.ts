@@ -13,6 +13,7 @@ export type LineOperationType =
   | 'duplicate-down'
   | 'duplicate-up'
   | 'delete'
+  | 'toggle-todo'
   | 'sort-asc'
   | 'sort-desc'
   | 'sort-asc-ci'
@@ -119,6 +120,39 @@ export function executeLineOperation(view: EditorView | null, op: LineOperationT
   const doc = view.state.doc
   const { from, to, head } = view.state.selection.main
   const hasSelection = from !== to
+
+  // 待办事项快速勾选：普通行 -> - [ ] ，- [ ] -> - [x] ，- [x] -> - [ ]
+  if (op === 'toggle-todo') {
+    const startLine = doc.lineAt(from)
+    const effectiveTo = hasSelection && doc.lineAt(to).from === to ? to - 1 : to
+    const endLine = doc.lineAt(effectiveTo)
+    const changes: { from: number; to: number; insert: string }[] = []
+
+    for (let ln = startLine.number; ln <= endLine.number; ln++) {
+      const line = doc.line(ln)
+      const text = line.text
+      const todoMatch = text.match(/^(\s*[-*+]\s+\[)([ xX])(\]\s*)(.*)$/)
+      let nextText: string
+      if (todoMatch) {
+        const nextMark = todoMatch[2] === ' ' ? 'x' : ' '
+        nextText = `${todoMatch[1]}${nextMark}${todoMatch[3]}${todoMatch[4]}`
+      } else {
+        const listMatch = text.match(/^(\s*)(?:[-*+]\s+)?(.*)$/)
+        const indent = listMatch ? listMatch[1] : ''
+        const body = listMatch ? listMatch[2] : text
+        nextText = `${indent}- [ ] ${body}`
+      }
+      if (nextText !== text) {
+        changes.push({ from: line.from, to: line.to, insert: nextText })
+      }
+    }
+
+    if (changes.length > 0) {
+      view.dispatch({ changes })
+    }
+    view.focus()
+    return
+  }
 
   // 合并行：无选区时仅合并当前行与下一行（类似 Vim 的 J）
   if (op === 'join' && !hasSelection) {

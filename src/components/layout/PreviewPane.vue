@@ -20,6 +20,7 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'toggle-sync-scroll'): void
   (e: 'scroll-ratio', ratio: number): void
+  (e: 'update:content', val: string): void
 }>()
 
 const { t } = useI18n()
@@ -75,6 +76,12 @@ const markdownHtml = computed(() => {
           .replace(/\s+/g, '-')
       if (slug) el.id = slug
     })
+
+    let taskIdx = 0
+    doc.querySelectorAll('input[type="checkbox"]').forEach((el) => {
+      el.removeAttribute('disabled')
+      el.setAttribute('data-task-index', String(taskIdx++))
+    })
     return doc.body.innerHTML
   } catch (e) {
     console.error('Markdown 解析失败:', e)
@@ -107,6 +114,25 @@ const setScrollRatio = (ratio: number) => {
 defineExpose({ setScrollRatio })
 
 const handleMarkdownClick = async (e: MouseEvent) => {
+  const checkbox = (e.target as HTMLElement)?.closest('input[type="checkbox"][data-task-index]') as HTMLInputElement | null
+  if (checkbox) {
+    const targetIdx = Number(checkbox.getAttribute('data-task-index'))
+    let currentIdx = 0
+    const updated = (props.content || '').replace(
+        /^(\s*[-*+]\s+\[)([ xX])(\])/gm,
+        (full, prefix, state, suffix) => {
+          if (currentIdx++ === targetIdx) {
+            return `${prefix}${state === ' ' ? 'x' : ' '}${suffix}`
+          }
+          return full
+        }
+    )
+    if (updated !== props.content) {
+      emit('update:content', updated)
+    }
+    return
+  }
+
   const target = (e.target as HTMLElement)?.closest('a')
   if (!target) return
   const href = target.getAttribute('href')
@@ -286,4 +312,10 @@ const handleMarkdownClick = async (e: MouseEvent) => {
   max-width: 100%;
   height: auto;
 }
+.md-preview-body :deep(input[type="checkbox"]) {
+  cursor: pointer;
+  margin-right: 0.4em;
+  accent-color: var(--primary);
+}
+
 </style>

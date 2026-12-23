@@ -19,7 +19,7 @@ import { writeText, readText } from '@tauri-apps/plugin-clipboard-manager'
 import {
   UndoIcon, RedoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, SaveIcon, X, Rows3, ArrowUp,
   ArrowDown, CopyPlus, Trash2, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide, ArrowDownWideNarrow, ArrowUpDown,
-  ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock
+  ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock, CheckSquare
 } from '@lucide/vue'
 import {
   ContextMenu,
@@ -471,7 +471,7 @@ defineExpose({
     </ContextMenuTrigger>
 
     <!--回退/重做-->
-    <ContextMenuContent class="w-44 rounded-none">
+    <ContextMenuContent class="min-w-48 w-max rounded-none">
       <ContextMenuItem class="rounded-none text-xs" :disabled="!canUndo" @click="undo">
         <UndoIcon class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.edit.undo') }}</span>
@@ -634,6 +634,13 @@ defineExpose({
           </ContextMenuItem>
         </ContextMenuSubContent>
       </ContextMenuSub>
+      <ContextMenuSeparator />
+
+      <ContextMenuItem class="rounded-none text-xs whitespace-nowrap gap-4" :disabled="!!readonly" @click="runLineOperation('toggle-todo')">
+        <CheckSquare class="h-3.5 w-3.5" />
+        <span>{{ t('topMenu.edit.toggleTodo') }}</span>
+        <ContextMenuShortcut>Ctrl+Enter</ContextMenuShortcut>
+      </ContextMenuItem>
       <ContextMenuSeparator />
 
       <!--保存-->

@@ -195,6 +195,9 @@ const handleKeydown = (e: KeyboardEvent) => {
       e.preventDefault()
       openPrintDialog()
 
+    } else if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+      e.preventDefault()
+      if (isEditableTab.value) middleEditRef.value?.runActiveLineOp('toggle-todo')
     }
   }
 

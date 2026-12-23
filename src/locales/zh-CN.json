@@ -69,7 +69,8 @@
       "collapseEmptyLines": "合并多余空行",
       "trimLineWhitespace": "删除行首尾空白",
       "joinLines": "合并选定行",
-      "showWhitespace": "显示空白字符与换行符"
+      "showWhitespace": "显示空白字符与换行符",
+      "toggleTodo": "切换待办状态 (- [ ] / - [x])"
     },
     "search": {
       "self": "查找",
@@ -247,7 +248,6 @@
     "dirtyCached": "未保存修改（已自动缓存）",
     "saved": "已保存",
     "ready": "就绪",
-    "chars": "字符数",
     "toggleLineEndingTip": "点击切换行尾换行符格式 (CRLF / LF)",
     "chars": "字符数",
     "statsTip": "点击查看详细文本统计",
