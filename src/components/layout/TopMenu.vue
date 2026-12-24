@@ -9,7 +9,7 @@ import {
   ALargeSmall, Type, Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye,
   Clock, Fingerprint, Hash, Wand2, ArrowUp, ArrowDown, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide,
   ArrowDownWideNarrow, ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock,
-  History, CheckSquare
+  History, CheckSquare, KeyRound, BadgeJapaneseYen
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -72,7 +72,7 @@ const emit = defineEmits<{
   (e: 'toggle-compare'): void
   (e: 'go-to-line'): void
   (e: 'toggle-preview'): void
-  (e: 'open-devtools', tab: 'timestamp' | 'uuid' | 'hash'): void
+  (e: 'open-devtools', tab: 'timestamp' | 'uuid' | 'hash' | 'password' | 'rmb'): void
   (e: 'format-code'): void
   (e: 'open-recent', path: string): void
   (e: 'clear-recent'): void
@@ -433,6 +433,12 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
           </MenubarItem>
           <MenubarItem @click="emit('open-devtools', 'hash')">
             <Hash /> {{ t('topMenu.tools.hashTool') }}
+          </MenubarItem>
+          <MenubarItem @click="emit('open-devtools', 'password')">
+            <KeyRound /> {{ t('topMenu.tools.passwordTool') }}
+          </MenubarItem>
+          <MenubarItem @click="emit('open-devtools', 'rmb')">
+            <BadgeJapaneseYen /> {{ t('topMenu.tools.rmbTool') }}
           </MenubarItem>
           <MenubarSeparator />
 

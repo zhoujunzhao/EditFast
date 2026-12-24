@@ -277,3 +277,142 @@ export function computeTextStats(text: string): TextStatsResult {
     lines
   }
 }
+
+export interface PasswordOptions {
+  length: number
+  uppercase: boolean
+  lowercase: boolean
+  numbers: boolean
+  symbols: boolean
+  excludeAmbiguous?: boolean // 排除易混淆字符: 0, O, o, 1, l, I
+}
+
+const CHAR_SETS = {
+  uppercase: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  lowercase: 'abcdefghijklmnopqrstuvwxyz',
+  numbers: '0123456789',
+  symbols: '!@#$%^&*()_+-=[]{}|;:,.<>?'
+}
+const AMBIGUOUS_REGEX = /[0Oo1lI]/g
+
+/** 基于 Web Crypto API 生成安全随机密码（确保每种已选字符集至少包含 1 个字符） */
+export function generateSecurePassword(opts: PasswordOptions): string {
+  const len = Math.max(4, Math.min(128, Math.floor(opts.length || 16)))
+  const pools: string[] = []
+  const keys: (keyof typeof CHAR_SETS)[] = ['uppercase', 'lowercase', 'numbers', 'symbols']
+
+  for (const k of keys) {
+    if (opts[k]) {
+      const chars = opts.excludeAmbiguous
+        ? CHAR_SETS[k].replace(AMBIGUOUS_REGEX, '')
+        : CHAR_SETS[k]
+      if (chars.length > 0) pools.push(chars)
+    }
+  }
+  if (pools.length === 0) return ''
+
+  const allChars = pools.join('')
+  const pickRandomChar = (pool: string): string => {
+    const maxValid = Math.floor(0x100000000 / pool.length) * pool.length
+    const buf = new Uint32Array(1)
+    let val = 0
+    do {
+      crypto.getRandomValues(buf)
+      val = buf[0]
+    } while (val >= maxValid)
+    return pool[val % pool.length]
+  }
+
+  // 每种已启用字符集先保底抽取 1 个字符（若长度允许）
+  const result: string[] = []
+  for (let i = 0; i < pools.length && result.length < len; i++) {
+    result.push(pickRandomChar(pools[i]))
+  }
+  while (result.length < len) {
+    result.push(pickRandomChar(allChars))
+  }
+
+  // Fisher-Yates 洗牌打乱顺序
+  for (let i = result.length - 1; i > 0; i--) {
+    const buf = new Uint32Array(1)
+    crypto.getRandomValues(buf)
+    const j = buf[0] % (i + 1)
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+
+  return result.join('')
+}
+
+/** 财务标准：数字金额转人民币中文大写（支持负号、千分位逗号输入，精确到分） */
+export function numberToRmbUppercase(rawInput: string): { ok: true; text: string } | { ok: false; errorKey: string } {
+  const cleaned = rawInput.trim().replace(/[,，\s￥¥]/g, '')
+  if (!cleaned) return { ok: false, errorKey: 'empty' }
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(cleaned)) {
+    return { ok: false, errorKey: 'invalidNumber' }
+  }
+
+  const isNegative = cleaned.startsWith('-')
+  const unsigned = cleaned.replace(/^[+-]/, '')
+  const [intPartRaw = '0', decPartRaw = ''] = unsigned.split('.')
+
+  // 整数部分去除前导零，上限支持到千亿级别（12位）
+  const intPart = intPartRaw.replace(/^0+/, '') || '0'
+  if (intPart.length > 12) {
+    return { ok: false, errorKey: 'outOfRange' }
+  }
+
+  // 财务角分通常保留两位（第三位四舍五入）
+  const rounded = Math.round(Number(`${intPart}.${(decPartRaw + '00').slice(0, 4)}`) * 100)
+  if (rounded === 0) return { ok: true, text: '零元整' }
+
+  const totalCents = rounded
+  const yuan = Math.floor(totalCents / 100)
+  const jiao = Math.floor((totalCents % 100) / 10)
+  const fen = totalCents % 10
+
+  const cnNums = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖']
+  const cnIntRadice = ['', '拾', '佰', '仟']
+  const cnIntUnits = ['', '万', '亿']
+
+  let chineseStr = isNegative ? '负' : ''
+
+  if (yuan > 0) {
+    const yuanStr = String(yuan)
+    const len = yuanStr.length
+    let zeroCount = 0
+    for (let i = 0; i < len; i++) {
+      const n = Number(yuanStr[i])
+      const p = len - i - 1
+      const q = Math.floor(p / 4)
+      const m = p % 4
+      if (n === 0) {
+        zeroCount++
+      } else {
+        if (zeroCount > 0) chineseStr += cnNums[0]
+        zeroCount = 0
+        chineseStr += cnNums[n] + cnIntRadice[m]
+      }
+      if (m === 0 && zeroCount < 4) {
+        chineseStr += cnIntUnits[q]
+      }
+    }
+    chineseStr += '元'
+  }
+
+  if (jiao === 0 && fen === 0) {
+    chineseStr += '整'
+  } else {
+    if (jiao > 0) {
+      chineseStr += `${cnNums[jiao]}角`
+    } else if (yuan > 0 && fen > 0) {
+      chineseStr += '零'
+    }
+    if (fen > 0) {
+      chineseStr += `${cnNums[fen]}分`
+    } else {
+      chineseStr += '整'
+    }
+  }
+
+  return { ok: true, text: chineseStr }
+}

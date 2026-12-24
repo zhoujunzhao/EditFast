@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Clock, Fingerprint, Hash, Copy, Check, RefreshCw, ArrowRightLeft } from '@lucide/vue'
+import { Clock, Fingerprint, Hash, KeyRound, BadgeJapaneseYen, Copy, Check, RefreshCw, ArrowRightLeft } from '@lucide/vue'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
@@ -14,15 +14,51 @@ import {
   parseUnixTimestamp,
   parseDateStringToTimestamp,
   computeMd5Hex,
-  computeSha256Hex
+  computeSha256Hex,
+  generateSecurePassword,
+  numberToRmbUppercase
 } from '@/utils/textTools'
 
 const open = defineModel<boolean>('open', { default: false })
-const activeTab = defineModel<'timestamp' | 'uuid' | 'hash'>('tab', { default: 'timestamp' })
+const activeTab = defineModel<'timestamp' | 'uuid' | 'hash' | 'password' | 'rmb'>('tab', { default: 'timestamp' })
 const props = defineProps<{ initialText?: string }>()
+
+const pwdLength = ref(16)
+const pwdCount = ref(5)
+const pwdUpper = ref(true)
+const pwdLower = ref(true)
+const pwdNumbers = ref(true)
+const pwdSymbols = ref(true)
+const pwdExcludeAmbiguous = ref(false)
+const pwdList = ref<string[]>([])
 
 const { t } = useI18n()
 const copiedKey = ref('')
+
+const hasAnyPwdCharset = computed(() => pwdUpper.value || pwdLower.value || pwdNumbers.value || pwdSymbols.value)
+
+const regeneratePasswords = () => {
+  if (!hasAnyPwdCharset.value) {
+    pwdList.value = []
+    return
+  }
+  const len = Math.min(64, Math.max(4, Number(pwdLength.value) || 16))
+  const count = Math.min(20, Math.max(1, Number(pwdCount.value) || 1))
+  pwdLength.value = len
+  pwdCount.value = count
+  pwdList.value = Array.from({ length: count }, () =>
+      generateSecurePassword({
+        length: len,
+        uppercase: pwdUpper.value,
+        lowercase: pwdLower.value,
+        numbers: pwdNumbers.value,
+        symbols: pwdSymbols.value,
+        excludeAmbiguous: pwdExcludeAmbiguous.value
+      })
+  )
+}
+
+watch([pwdLength, pwdUpper, pwdLower, pwdNumbers, pwdSymbols, pwdExcludeAmbiguous], regeneratePasswords)
 
 const copyValue = async (key: string, text: string) => {
   if (!text) return
@@ -37,7 +73,41 @@ const copyValue = async (key: string, text: string) => {
   }, 1500)
 }
 
-// 1. 时间戳转换
+const rmbInput = ref('')
+const rmbConverted = computed(() => numberToRmbUppercase(rmbInput.value))
+const rmbErrorText = computed(() => {
+  if (rmbConverted.value.ok) return ''
+  if (rmbConverted.value.errorKey === 'outOfRange') return t('topMenu.tools.rmbOutOfRange')
+  if (rmbConverted.value.errorKey === 'invalidNumber') return t('topMenu.tools.rmbInvalid')
+  return ''
+})
+
+watch(open, (isOpen) => {
+  if (!isOpen) return
+  copiedKey.value = ''
+  syncCurrentClock()
+  if (uuidList.value.length === 0) regenerateUuids()
+  if (pwdList.value.length === 0) regeneratePasswords()
+  const init = (props.initialText || '').trim()
+  if (init) {
+    if (activeTab.value === 'timestamp') {
+      if (/^-?\d+(\.\d+)?$/.test(init)) {
+        tsInput.value = init
+        convertTsToDate()
+      } else {
+        dateInput.value = init
+        convertDateToTs()
+      }
+    } else if (activeTab.value === 'hash') {
+      hashInput.value = props.initialText || ''
+    } else if (activeTab.value === 'rmb') {
+      rmbInput.value = init
+    }
+  } else if (!tsInput.value && !dateInput.value) {
+    fillNowInputs()
+  }
+})
+
 const nowSeconds = ref(Math.floor(Date.now() / 1000))
 const nowMillis = ref(Date.now())
 const tsInput = ref('')
@@ -130,29 +200,6 @@ watch([hashInput, hashUppercase], () => {
   void updateHashes()
 })
 
-watch(open, (isOpen) => {
-  if (!isOpen) return
-  copiedKey.value = ''
-  syncCurrentClock()
-  if (uuidList.value.length === 0) regenerateUuids()
-  const init = (props.initialText || '').trim()
-  if (init) {
-    if (activeTab.value === 'timestamp') {
-      if (/^-?\d+(\.\d+)?$/.test(init)) {
-        tsInput.value = init
-        convertTsToDate()
-      } else {
-        dateInput.value = init
-        convertDateToTs()
-      }
-    } else if (activeTab.value === 'hash') {
-      hashInput.value = props.initialText || ''
-    }
-  } else if (!tsInput.value && !dateInput.value) {
-    fillNowInputs()
-  }
-})
-
 onMounted(() => {
   clockTimer = setInterval(syncCurrentClock, 1000)
 })
@@ -162,25 +209,35 @@ onUnmounted(() => {
 })
 </script>
 <template>
-  <DraggableDialog v-model:open="open" :title="t('topMenu.tools.devToolsTitle')" :width="560">
+  <DraggableDialog v-model:open="open" :title="t('topMenu.tools.devToolsTitle')" :width="640">
     <div class="space-y-3 text-xs">
       <Tabs v-model="activeTab" class="w-full">
-        <TabsList class="grid w-full grid-cols-3 rounded-none h-8 p-0.5">
-          <TabsTrigger value="timestamp" class="rounded-none text-xs h-7 gap-1">
-            <Clock class="h-3.5 w-3.5" />
-            <span>{{ t('topMenu.tools.timestampTab') }}</span>
+        <TabsList class="grid w-full grid-cols-5 rounded-none h-8 p-0.5">
+          <TabsTrigger value="timestamp" class="rounded-none text-xs h-7 gap-1 px-1.5">
+            <Clock class="h-3.5 w-3.5 shrink-0" />
+            <span class="truncate">{{ t('topMenu.tools.timestampTab') }}</span>
           </TabsTrigger>
-          <TabsTrigger value="uuid" class="rounded-none text-xs h-7 gap-1">
-            <Fingerprint class="h-3.5 w-3.5" />
-            <span>{{ t('topMenu.tools.uuidTab') }}</span>
+          <TabsTrigger value="uuid" class="rounded-none text-xs h-7 gap-1 px-1.5">
+            <Fingerprint class="h-3.5 w-3.5 shrink-0" />
+            <span class="truncate">{{ t('topMenu.tools.uuidTab') }}</span>
           </TabsTrigger>
-          <TabsTrigger value="hash" class="rounded-none text-xs h-7 gap-1">
-            <Hash class="h-3.5 w-3.5" />
-            <span>{{ t('topMenu.tools.hashTab') }}</span>
+          <TabsTrigger value="hash" class="rounded-none text-xs h-7 gap-1 px-1.5">
+            <Hash class="h-3.5 w-3.5 shrink-0" />
+            <span class="truncate">{{ t('topMenu.tools.hashTab') }}</span>
+          </TabsTrigger>
+          <TabsTrigger value="password" class="rounded-none text-xs h-7 gap-1 px-1.5">
+            <KeyRound class="h-3.5 w-3.5 shrink-0" />
+            <span class="truncate">{{ t('topMenu.tools.passwordTab') }}</span>
+          </TabsTrigger>
+          <TabsTrigger value="rmb" class="rounded-none text-xs h-7 gap-1 px-1.5">
+            <BadgeJapaneseYen class="h-3.5 w-3.5 shrink-0" />
+            <span class="truncate">{{ t('topMenu.tools.rmbTab') }}</span>
           </TabsTrigger>
         </TabsList>
       </Tabs>
 
+
+      <!-- 时间戳 Tab -->
       <div v-if="activeTab === 'timestamp'" class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 border border-border bg-muted/30 px-2.5 py-2 font-mono">
           <div class="flex items-center gap-2">
@@ -248,6 +305,7 @@ onUnmounted(() => {
         </div>
       </div>
 
+      <!-- UUID Tab -->
       <div v-else-if="activeTab === 'uuid'" class="space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-3">
@@ -287,7 +345,8 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div v-else class="space-y-2.5">
+      <!-- Hash Tab -->
+      <div v-else-if="activeTab === 'hash'" class="space-y-2.5">
         <div class="flex items-center justify-between">
           <span class="text-muted-foreground">{{ t('topMenu.tools.hashInputLabel') }}</span>
           <label class="flex items-center gap-1.5 cursor-pointer">
@@ -308,6 +367,110 @@ onUnmounted(() => {
             </div>
             <p class="break-all select-text min-h-4 text-foreground">{{ row.val || '-' }}</p>
           </div>
+        </div>
+      </div>
+
+      <!-- 随机密码生成面板 -->
+      <div v-else-if="activeTab === 'password'" class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border border-border bg-muted/20 p-2">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-1.5">
+              <span>{{ t('topMenu.tools.pwdLength') }}:</span>
+              <Input v-model.number="pwdLength" type="number" min="4" max="64" class="h-7 w-16 rounded-none font-mono text-xs text-center" />
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span>{{ t('topMenu.tools.uuidCount') }}:</span>
+              <Input v-model.number="pwdCount" type="number" min="1" max="20" class="h-7 w-14 rounded-none font-mono text-xs text-center" />
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <Button size="sm" class="h-7 rounded-none text-xs gap-1" :disabled="!hasAnyPwdCharset" @click="regeneratePasswords">
+              <RefreshCw class="h-3.5 w-3.5" />
+              <span>{{ t('topMenu.tools.generate') }}</span>
+            </Button>
+            <Button size="sm" variant="outline" class="h-7 rounded-none text-xs gap-1" :disabled="pwdList.length === 0" @click="copyValue('pwd-all', pwdList.join('\n'))">
+              <Check v-if="copiedKey === 'pwd-all'" class="h-3.5 w-3.5 text-emerald-500" />
+              <Copy v-else class="h-3.5 w-3.5" />
+              <span>{{ t('topMenu.tools.copyAll') }}</span>
+            </Button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-0.5">
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <Checkbox class="rounded-none" :model-value="pwdUpper" @update:model-value="(v: boolean | 'indeterminate') => (pwdUpper = v === true)" />
+            <span>A-Z</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <Checkbox class="rounded-none" :model-value="pwdLower" @update:model-value="(v: boolean | 'indeterminate') => (pwdLower = v === true)" />
+            <span>a-z</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <Checkbox class="rounded-none" :model-value="pwdNumbers" @update:model-value="(v: boolean | 'indeterminate') => (pwdNumbers = v === true)" />
+            <span>0-9</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <Checkbox class="rounded-none" :model-value="pwdSymbols" @update:model-value="(v: boolean | 'indeterminate') => (pwdSymbols = v === true)" />
+            <span>!@#$%...</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <Checkbox class="rounded-none" :model-value="pwdExcludeAmbiguous" @update:model-value="(v: boolean | 'indeterminate') => (pwdExcludeAmbiguous = v === true)" />
+            <span>{{ t('topMenu.tools.pwdExcludeAmbiguous') }}</span>
+          </label>
+        </div>
+
+        <p v-if="!hasAnyPwdCharset" class="text-destructive">{{ t('topMenu.tools.pwdNoCharset') }}</p>
+        <div v-else class="max-h-52 overflow-y-auto border border-border bg-muted/20 divide-y divide-border/60 font-mono">
+          <div v-for="(item, idx) in pwdList" :key="`${idx}-${item}`" class="flex items-center justify-between gap-2 px-2.5 py-1.5 hover:bg-muted/50">
+            <span class="select-text break-all">{{ item }}</span>
+            <button type="button" class="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer" @click="copyValue(`pwd-${idx}`, item)">
+              <Check v-if="copiedKey === `pwd-${idx}`" class="h-3.5 w-3.5 text-emerald-500" />
+              <Copy v-else class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 财务数字转人民币中文大写面板 -->
+      <div v-else class="space-y-3">
+        <div class="space-y-1.5 border border-border p-2.5">
+          <div class="flex items-center justify-between">
+            <p class="font-medium">{{ t('topMenu.tools.rmbInputTitle') }}</p>
+            <button
+                v-if="rmbInput"
+                type="button"
+                class="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                @click="rmbInput = ''"
+            >
+              {{ t('topMenu.tools.clear') }}
+            </button>
+          </div>
+          <Input
+              v-model="rmbInput"
+              :placeholder="t('topMenu.tools.rmbPlaceholder')"
+              class="h-8 rounded-none font-mono text-sm"
+          />
+          <p class="text-[11px] text-muted-foreground">{{ t('topMenu.tools.rmbHint') }}</p>
+        </div>
+
+        <div class="border border-border bg-muted/30 p-3 space-y-2">
+          <div class="flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>{{ t('topMenu.tools.rmbResultLabel') }}</span>
+            <button
+                type="button"
+                :disabled="!rmbConverted.ok"
+                class="inline-flex items-center gap-1 text-foreground hover:text-primary disabled:opacity-40 cursor-pointer"
+                @click="rmbConverted.ok && copyValue('rmb-res', rmbConverted.text)"
+            >
+              <Check v-if="copiedKey === 'rmb-res'" class="h-3.5 w-3.5 text-emerald-500" />
+              <Copy v-else class="h-3.5 w-3.5" />
+              <span>{{ copiedKey === 'rmb-res' ? t('topMenu.tools.copied') : t('topMenu.tools.copyResult') }}</span>
+            </button>
+          </div>
+          <p v-if="rmbErrorText" class="text-destructive">{{ rmbErrorText }}</p>
+          <p v-else class="min-h-7 text-base font-semibold tracking-wide text-primary select-text break-all">
+            {{ rmbConverted.ok ? rmbConverted.text : '-' }}
+          </p>
         </div>
       </div>
     </div>

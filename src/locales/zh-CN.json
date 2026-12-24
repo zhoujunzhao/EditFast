@@ -147,7 +147,20 @@
       "hashInputLabel": "输入要计算哈希的文本（UTF-8）：",
       "hashPlaceholder": "在此输入或粘贴文本，实时计算 MD5 与 SHA-256...",
       "formatCode": "格式化代码",
-      "formatError": "代码格式化失败：\n{error}"
+      "formatError": "代码格式化失败：\n{error}",
+      "passwordTool": "随机密码生成...",
+      "rmbTool": "财务大写金额转换...",
+      "passwordTab": "密码生成",
+      "rmbTab": "财务大写",
+      "pwdLength": "长度",
+      "pwdExcludeAmbiguous": "排除易混淆字符 (0O1lI)",
+      "pwdNoCharset": "请至少选择一种字符类型",
+      "rmbInputTitle": "输入小写数字金额（元）",
+      "rmbPlaceholder": "例如：12345.67 或 -1,080.50",
+      "rmbHint": "支持千分位逗号与 ¥ 符号，自动四舍五入精确到分（上限千亿）",
+      "rmbResultLabel": "人民币大写结果：",
+      "rmbInvalid": "请输入有效的数字金额",
+      "rmbOutOfRange": "金额超出最大支持范围（上限 9999 亿）"
     },
     "setting": {
       "self": "设置",

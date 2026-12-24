@@ -147,7 +147,20 @@
       "hashInputLabel": "Input text to hash (UTF-8):",
       "hashPlaceholder": "Type or paste text to compute MD5 & SHA-256...",
       "formatCode": "Format Code",
-      "formatError": "Failed to format code:\n{error}"
+      "formatError": "Failed to format code:\n{error}",
+      "passwordTool": "Password Generator...",
+      "rmbTool": "RMB Uppercase Converter...",
+      "passwordTab": "Password",
+      "rmbTab": "RMB Uppercase",
+      "pwdLength": "Length",
+      "pwdExcludeAmbiguous": "Exclude ambiguous (0O1lI)",
+      "pwdNoCharset": "Select at least one character set",
+      "rmbInputTitle": "Enter Numeric Amount (CNY)",
+      "rmbPlaceholder": "e.g. 12345.67 or -1,080.50",
+      "rmbHint": "Supports commas and ¥ sign, rounded to cents (up to 100 billion)",
+      "rmbResultLabel": "Chinese Financial Uppercase:",
+      "rmbInvalid": "Please enter a valid numeric amount",
+      "rmbOutOfRange": "Amount exceeds maximum supported range"
     },
     "setting": {
       "self": "Settings",

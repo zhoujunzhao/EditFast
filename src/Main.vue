@@ -46,7 +46,7 @@ const updateOpen = ref(false)
 const silentUpdateResult = ref<UpdateCheckResult | null>(null)
 let silentUpdateTimer: ReturnType<typeof setTimeout> | null = null
 const devToolsOpen = ref(false)
-const devToolsTab = ref<'timestamp' | 'uuid' | 'hash'>('timestamp')
+const devToolsTab = ref<'timestamp' | 'uuid' | 'hash' | 'password' | 'rmb'>('timestamp')
 const devToolsInitialText = ref('')
 const { appSettings } = useAppSettings()
 const printOpen = ref(false)
@@ -79,7 +79,7 @@ const handlePrintNow = async () => {
   }
 }
 
-const openDevToolsDialog = (tab: 'timestamp' | 'uuid' | 'hash') => {
+const openDevToolsDialog = (tab: 'timestamp' | 'uuid' | 'hash' | 'password' | 'rmb') => {
   devToolsInitialText.value = middleEditRef.value?.getActiveSelectedText() || ''
   devToolsTab.value = tab
   devToolsOpen.value = true
