@@ -48,6 +48,13 @@ pub struct PrinterInfo {
     pub comment: String,
 }
 
+#[derive(serde::Serialize)]
+pub struct FileHashResult {
+    pub md5: String,
+    pub sha256: String,
+    pub file_size: u64,
+}
+
 fn parse_version_tuple(v: &str) -> (u32, u32, u32) {
     let clean = v.trim().trim_start_matches(['v', 'V']);
     let parts: Vec<u32> = clean
@@ -97,6 +104,42 @@ fn decode_preview_snippet(bytes: &[u8], encoding: &str) -> String {
         .replace('\n', " ↵ ")
         .trim()
         .to_string()
+}
+
+#[tauri::command]
+async fn compute_file_hash(path: String) -> Result<FileHashResult, String> {
+    tokio::task::spawn_blocking(move || {
+        use md5::{Digest as Md5Digest, Md5};
+        use sha2::Sha256;
+        use std::io::Read;
+
+        let mut file = std::fs::File::open(&path).map_err(|e| format!("打开文件失败: {}", e))?;
+        let file_size = file.metadata().map_err(|e| e.to_string())?.len();
+
+        let mut md5_hasher = Md5::new();
+        let mut sha256_hasher = Sha256::new();
+        let mut buf = vec![0u8; 1024 * 1024]; // 1MB 分块流式读取，支持超大文件
+
+        loop {
+            let n = file.read(&mut buf).map_err(|e| format!("读取文件失败: {}", e))?;
+            if n == 0 {
+                break;
+            }
+            md5_hasher.update(&buf[..n]);
+            sha256_hasher.update(&buf[..n]);
+        }
+
+        let md5_hex = format!("{:x}", md5_hasher.finalize());
+        let sha256_hex = format!("{:x}", sha256_hasher.finalize());
+
+        Ok(FileHashResult {
+            md5: md5_hex,
+            sha256: sha256_hex,
+            file_size,
+        })
+    })
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -1005,8 +1048,8 @@ pub fn run() {
             format_code_with_cli,
             get_windows_printers,
             open_printer_properties,
-            print_document
-
+            print_document,
+            compute_file_hash
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

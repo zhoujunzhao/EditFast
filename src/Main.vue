@@ -20,7 +20,7 @@ import PrintDialog from '@/components/layout/PrintDialog.vue'
 import { message } from '@tauri-apps/plugin-dialog'
 import { useAppSettings } from '@/composables/useAppSettings'
 
-
+const devToolsDialogRef = ref<InstanceType<typeof DevToolsDialog> | null>(null)
 const matchListResult = ref<{ items: MatchLineItem[]; truncated: boolean }>({ items: [], truncated: false })
 
 const codecOpen = ref(false)
@@ -102,7 +102,14 @@ const handleJumpMatchRange = (from: number, to: number, opts: SearchOptions) => 
 const { isDraggingOver } = useWindowLifecycle({
   onSaveWindowState: (state) => middleEditRef.value?.setWindowState(state),
   onFlushCaches: () => middleEditRef.value?.flushAllCaches(),
-  onDropPaths: (paths) => middleEditRef.value?.handleDroppedPaths(paths)
+  onDropPaths: async (paths) => {
+    if (devToolsOpen.value && paths.length > 0) {
+      devToolsTab.value = 'hash'
+      await devToolsDialogRef.value?.handleDroppedFile(paths[0])
+      return
+    }
+    await middleEditRef.value?.handleDroppedPaths(paths)
+  }
 })
 
 const openCodecDialog = (targetMode: 'base64' | 'url') => {
@@ -326,7 +333,7 @@ onUnmounted(() => {
         class="pointer-events-none absolute inset-2 z-50 flex flex-col items-center justify-center gap-3 border-2 border-dashed border-primary bg-background/85 backdrop-blur-[1px]"
     >
       <FolderDown class="h-10 w-10 text-primary animate-bounce" />
-      <p class="text-sm font-medium text-foreground">{{ t('tabs.dropHint') }}</p>
+      <p class="text-sm font-medium text-foreground">{{ devToolsOpen ? t('topMenu.tools.hashDropOverlayHint') : t('tabs.dropHint') }}</p>
     </div>
 
     <find-replace-dialog
@@ -365,7 +372,12 @@ onUnmounted(() => {
         :total-lines="middleEditRef?.cursorStats?.totalLines || 1"
         @jump-line="(line) => middleEditRef?.goToActiveLine(line)"
     />
-    <dev-tools-dialog v-model:open="devToolsOpen" v-model:tab="devToolsTab" :initial-text="devToolsInitialText" />
+    <dev-tools-dialog
+        ref="devToolsDialogRef"
+        v-model:open="devToolsOpen"
+        v-model:tab="devToolsTab"
+        :initial-text="devToolsInitialText"
+    />
     <print-dialog
         v-model:open="printOpen"
         :full-content="activeTabInfo?.content || ''"

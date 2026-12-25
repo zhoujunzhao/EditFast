@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import { stat } from '@tauri-apps/plugin-fs'
+import { invoke } from '@tauri-apps/api/core'
+import { open as openFileDialog } from '@tauri-apps/plugin-dialog'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Clock, Fingerprint, Hash, KeyRound, BadgeJapaneseYen, Copy, Check, RefreshCw, ArrowRightLeft } from '@lucide/vue'
+import {
+  Clock, Fingerprint, Hash, KeyRound, BadgeJapaneseYen, Copy, Check,
+  RefreshCw, ArrowRightLeft, FolderOpen, Loader2, CheckCircle2, XCircle
+} from '@lucide/vue'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
@@ -99,6 +105,7 @@ watch(open, (isOpen) => {
         convertDateToTs()
       }
     } else if (activeTab.value === 'hash') {
+      hashSourceMode.value = 'text'
       hashInput.value = props.initialText || ''
     } else if (activeTab.value === 'rmb') {
       rmbInput.value = init
@@ -174,30 +181,124 @@ const regenerateUuids = () => {
 watch([uuidUppercase, uuidNoHyphens], regenerateUuids)
 
 // 3. MD5 / SHA-256 计算
+const hashSourceMode = ref<'text' | 'file'>('text')
 const hashInput = ref('')
+const hashFilePath = ref('')
+const hashFileSize = ref<number | null>(null)
+const isHashingFile = ref(false)
+const hashFileError = ref('')
 const hashUppercase = ref(false)
-const md5Result = ref('')
-const sha256Result = ref('')
+const rawMd5Hex = ref('')
+const rawSha256Hex = ref('')
+const hashExpectedInput = ref('')
+
+const md5Result = computed(() =>
+    rawMd5Hex.value ? (hashUppercase.value ? rawMd5Hex.value.toUpperCase() : rawMd5Hex.value.toLowerCase()) : ''
+)
+const sha256Result = computed(() =>
+    rawSha256Hex.value ? (hashUppercase.value ? rawSha256Hex.value.toUpperCase() : rawSha256Hex.value.toLowerCase()) : ''
+)
+
+const hashVerifyStatus = computed<'idle' | 'match-md5' | 'match-sha256' | 'mismatch'>(() => {
+  const expected = hashExpectedInput.value.trim().toLowerCase()
+  if (!expected || (!rawMd5Hex.value && !rawSha256Hex.value)) return 'idle'
+  if (rawMd5Hex.value && expected === rawMd5Hex.value.toLowerCase()) return 'match-md5'
+  if (rawSha256Hex.value && expected === rawSha256Hex.value.toLowerCase()) return 'match-sha256'
+  return 'mismatch'
+})
 
 const hashRows = computed(() => [
   { key: 'md5', label: 'MD5 (32-bit hex)', val: md5Result.value },
   { key: 'sha256', label: 'SHA-256 (64-bit hex)', val: sha256Result.value }
 ])
 
-const updateHashes = async () => {
-  if (!hashInput.value) {
-    md5Result.value = ''
-    sha256Result.value = ''
-    return
-  }
-  const md5 = computeMd5Hex(hashInput.value)
-  const sha = await computeSha256Hex(hashInput.value)
-  md5Result.value = hashUppercase.value ? md5.toUpperCase() : md5
-  sha256Result.value = hashUppercase.value ? sha.toUpperCase() : sha
+const formatFileSize = (bytes: number | null) => {
+  if (bytes === null || bytes < 0) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
 }
 
-watch([hashInput, hashUppercase], () => {
-  void updateHashes()
+const updateTextHashes = async () => {
+  if (hashSourceMode.value !== 'text') return
+  hashFileError.value = ''
+  if (!hashInput.value) {
+    rawMd5Hex.value = ''
+    rawSha256Hex.value = ''
+    return
+  }
+  rawMd5Hex.value = computeMd5Hex(hashInput.value)
+  rawSha256Hex.value = await computeSha256Hex(hashInput.value)
+}
+
+const computeSelectedFileHash = async (filePath: string) => {
+  if (!filePath) return
+  hashFilePath.value = filePath
+  hashFileError.value = ''
+  rawMd5Hex.value = ''
+  rawSha256Hex.value = ''
+  isHashingFile.value = true
+  try {
+    const res = await invoke<{ md5: string; sha256: string; file_size: number }>('compute_file_hash', {
+      path: filePath
+    })
+    rawMd5Hex.value = res.md5
+    rawSha256Hex.value = res.sha256
+    hashFileSize.value = res.file_size
+  } catch (e: any) {
+    hashFileError.value = e?.message || String(e)
+  } finally {
+    isHashingFile.value = false
+  }
+}
+
+const handlePickHashFile = async () => {
+  const selected = await openFileDialog({ multiple: false })
+  if (typeof selected === 'string' && selected) {
+    await computeSelectedFileHash(selected)
+  }
+}
+
+const switchHashSourceMode = (mode: 'text' | 'file') => {
+  if (hashSourceMode.value === mode) return
+  hashSourceMode.value = mode
+  hashFileError.value = ''
+  if (mode === 'text') {
+    void updateTextHashes()
+  } else if (hashFilePath.value) {
+    void computeSelectedFileHash(hashFilePath.value)
+  } else {
+    rawMd5Hex.value = ''
+    rawSha256Hex.value = ''
+  }
+}
+
+const handleDroppedFile = async (filePath: string) => {
+  if (!filePath) return
+  try {
+    const info = await stat(filePath)
+    if (!info.isFile) {
+      hashFileError.value = t('topMenu.tools.hashDropDirUnsupported')
+      hashSourceMode.value = 'file'
+      return
+    }
+  } catch {
+    // 忽略 stat 异常，交由后端 open 校验
+  }
+  activeTab.value = 'hash'
+  hashSourceMode.value = 'file'
+  await computeSelectedFileHash(filePath)
+}
+
+defineExpose({
+  handleDroppedFile
+})
+
+watch(hashInput, () => {
+  if (hashSourceMode.value === 'text') {
+    void updateTextHashes()
+  }
 })
 
 onMounted(() => {
@@ -347,25 +448,117 @@ onUnmounted(() => {
 
       <!-- Hash Tab -->
       <div v-else-if="activeTab === 'hash'" class="space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-muted-foreground">{{ t('topMenu.tools.hashInputLabel') }}</span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex border border-border">
+            <button
+                type="button"
+                class="px-2.5 py-1 text-xs transition-colors cursor-pointer"
+                :class="hashSourceMode === 'text' ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:bg-muted'"
+                @click="switchHashSourceMode('text')"
+            >
+              {{ t('topMenu.tools.hashTextMode') }}
+            </button>
+            <button
+                type="button"
+                class="px-2.5 py-1 text-xs border-l border-border transition-colors cursor-pointer"
+                :class="hashSourceMode === 'file' ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:bg-muted'"
+                @click="switchHashSourceMode('file')"
+            >
+              {{ t('topMenu.tools.hashFileMode') }}
+            </button>
+          </div>
+
           <label class="flex items-center gap-1.5 cursor-pointer">
             <Checkbox class="rounded-none" :model-value="hashUppercase" @update:model-value="(v: boolean | 'indeterminate') => (hashUppercase = v === true)" />
             <span>{{ t('topMenu.tools.uppercase') }}</span>
           </label>
         </div>
-        <textarea v-model="hashInput" rows="4" :placeholder="t('topMenu.tools.hashPlaceholder')" class="w-full resize-none border border-border bg-background p-2.5 font-mono text-xs outline-none focus:border-primary select-text" />
+
+        <!-- 文本输入模式 -->
+        <textarea
+            v-if="hashSourceMode === 'text'"
+            v-model="hashInput"
+            rows="4"
+            :placeholder="t('topMenu.tools.hashPlaceholder')"
+            class="w-full resize-none border border-border bg-background p-2.5 font-mono text-xs outline-none focus:border-primary select-text"
+        />
+
+        <!-- 文件选择 / 拖拽模式 -->
+        <div
+            v-else
+            class="border border-dashed border-border hover:border-primary/60 bg-muted/20 p-3 space-y-2 transition-colors"
+        >
+          <div class="flex items-center gap-2">
+            <Button size="sm" class="h-7 rounded-none text-xs gap-1 shrink-0" :disabled="isHashingFile" @click="handlePickHashFile">
+              <Loader2 v-if="isHashingFile" class="h-3.5 w-3.5 animate-spin" />
+              <FolderOpen v-else class="h-3.5 w-3.5" />
+              <span>{{ isHashingFile ? t('topMenu.tools.hashingFile') : t('topMenu.tools.selectHashFile') }}</span>
+            </Button>
+            <span class="font-mono text-[11px] text-muted-foreground truncate flex-1" :title="hashFilePath">
+              {{ hashFilePath || t('topMenu.tools.noHashFileSelected') }}
+            </span>
+            <span v-if="hashFilePath && hashFileSize !== null && !isHashingFile" class="shrink-0 font-mono text-[11px] text-muted-foreground">
+              ({{ formatFileSize(hashFileSize) }})
+            </span>
+          </div>
+          <p class="text-[11px] text-muted-foreground">
+            {{ t('topMenu.tools.hashDropHint') }}
+          </p>
+          <p v-if="hashFileError" class="text-destructive text-[11px] break-all">{{ hashFileError }}</p>
+        </div>
+
         <div class="space-y-2 font-mono">
           <div v-for="row in hashRows" :key="row.key" class="border border-border bg-muted/30 p-2 space-y-1">
             <div class="flex items-center justify-between text-[11px] text-muted-foreground">
               <span>{{ row.label }}</span>
-              <button type="button" :disabled="!row.val" class="inline-flex items-center gap-1 text-foreground hover:text-primary disabled:opacity-40 cursor-pointer" @click="copyValue(row.key, row.val)">
+              <button type="button" :disabled="!row.val || isHashingFile" class="inline-flex items-center gap-1 text-foreground hover:text-primary disabled:opacity-40 cursor-pointer" @click="copyValue(row.key, row.val)">
                 <Check v-if="copiedKey === row.key" class="h-3.5 w-3.5 text-emerald-500" />
                 <Copy v-else class="h-3.5 w-3.5" />
                 <span>{{ copiedKey === row.key ? t('topMenu.tools.copied') : t('topMenu.tools.copyResult') }}</span>
               </button>
             </div>
-            <p class="break-all select-text min-h-4 text-foreground">{{ row.val || '-' }}</p>
+            <p class="break-all select-text min-h-4 text-foreground">
+              {{ isHashingFile ? t('topMenu.tools.hashingFile') : (row.val || '-') }}
+            </p>
+          </div>
+        </div>
+        <!-- 哈希值校验比对 -->
+        <div class="border border-border bg-muted/20 p-2 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>{{ t('topMenu.tools.hashVerifyLabel') }}</span>
+            <button
+                v-if="hashExpectedInput"
+                type="button"
+                class="hover:text-foreground cursor-pointer"
+                @click="hashExpectedInput = ''"
+            >
+              {{ t('topMenu.tools.clear') }}
+            </button>
+          </div>
+          <Input
+              v-model="hashExpectedInput"
+              :placeholder="t('topMenu.tools.hashVerifyPlaceholder')"
+              class="h-7 rounded-none font-mono text-xs"
+          />
+          <div v-if="hashVerifyStatus !== 'idle'" class="flex items-center gap-1.5 text-[11px] pt-0.5">
+            <template v-if="hashVerifyStatus === 'match-md5'">
+              <CheckCircle2 class="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+              <span class="text-emerald-600 dark:text-emerald-400 font-medium">
+                {{ t('topMenu.tools.hashMatchMd5') }}
+              </span>
+            </template>
+            <template v-else-if="hashVerifyStatus === 'match-sha256'">
+              <CheckCircle2 class="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+              <span class="text-emerald-600 dark:text-emerald-400 font-medium">
+                {{ t('topMenu.tools.hashMatchSha256') }}
+              </span>
+            </template>
+            <template v-else>
+              <XCircle class="h-3.5 w-3.5 text-destructive shrink-0" />
+              <span class="text-destructive font-medium">
+                {{ t('topMenu.tools.hashMismatch') }}
+              </span>
+            </template>
           </div>
         </div>
       </div>
