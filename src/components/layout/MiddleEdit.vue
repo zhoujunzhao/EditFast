@@ -43,6 +43,10 @@ const previewSyncScroll = ref(true)
 const previewSplitPercent = ref(50)
 const isResizingPreview = ref(false)
 
+const emit = defineEmits<{
+  (e: 'open-clipboard-history'): void
+}>()
+
 const insertActiveDateTime = (preset: DateTimeFormatPreset = 'datetime') => {
   if (activeTab.value) editorRefs.get(activeTab.value)?.insertDateTime(preset)
 }
@@ -254,6 +258,10 @@ const formatActiveCode = async () => {
   }
 }
 
+const insertTextAtActiveCursor = (text: string) => {
+  if (activeTab.value) editorRefs.get(activeTab.value)?.insertTextAtCursor(text)
+}
+
 defineExpose({
   currentTab, hasDirtyTabs, createNewTab: addTab, openFile,
   saveActiveFile, saveActiveFileAs, saveAllFiles,
@@ -268,7 +276,7 @@ defineExpose({
   collectAllMatches, jumpToMatchRange, setActiveLineEnding,
   cursorStats, goToActiveLine, insertActiveDateTime,
   canPreviewActive, isActivePreviewOpen, toggleActivePreview,
-  formatActiveCode
+  formatActiveCode, insertTextAtActiveCursor
 })
 
 const focusActiveEditor = async () => {
@@ -491,6 +499,7 @@ watch(activeTab, () => {
                       @close-tab="removeTab(tab.id)"
                       @cursor-change="(stats) => handleCursorChange(tab.id, stats)"
                       @scroll-ratio="(ratio) => handleEditorScrollRatio(tab.id, ratio)"
+                      @open-clipboard-history="emit('open-clipboard-history')"
                   />
                 </div>
 

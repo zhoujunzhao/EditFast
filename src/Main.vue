@@ -19,6 +19,8 @@ import DevToolsDialog from '@/components/layout/DevToolsDialog.vue'
 import PrintDialog from '@/components/layout/PrintDialog.vue'
 import { message } from '@tauri-apps/plugin-dialog'
 import { useAppSettings } from '@/composables/useAppSettings'
+import ClipboardHistoryDialog from '@/components/layout/ClipboardHistoryDialog.vue'
+import { syncSystemClipboardOnce } from '@/composables/useClipboardHistory'
 
 const devToolsDialogRef = ref<InstanceType<typeof DevToolsDialog> | null>(null)
 const matchListResult = ref<{ items: MatchLineItem[]; truncated: boolean }>({ items: [], truncated: false })
@@ -38,6 +40,7 @@ const searchShowReplace = ref(false)
 const searchInitialText = ref('')
 const searchTriggerKey = ref(0)
 const searchMatchStat = ref({ current: 0, total: 0 })
+const clipboardHistoryOpen = ref(false)
 
 const activeTabInfo = computed(() => middleEditRef.value?.currentTab ?? null)
 const isEditableTab = computed(() => Boolean(activeTabInfo.value && !activeTabInfo.value.isLargePreview))
@@ -169,6 +172,10 @@ const handleKeydown = (e: KeyboardEvent) => {
         e.preventDefault()
         middleEditRef.value?.toggleActivePreview()
         return
+      } else if (key === 'v') {
+        e.preventDefault()
+        if (isEditableTab.value) clipboardHistoryOpen.value = true
+        return
       }
     }
 
@@ -230,8 +237,14 @@ const handleJumpLargeHit = async (offset: number, opts: SearchOptions) => {
   searchMatchStat.value = middleEditRef.value?.execFindNext(opts) || { current: 0, total: 0 }
 }
 
+const handleWindowFocus = () => {
+  void syncSystemClipboardOnce()
+}
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown, true)
+  window.addEventListener('focus', handleWindowFocus)
+  void syncSystemClipboardOnce()
   silentUpdateTimer = setTimeout(async () => {
     try {
       const res = await invoke<UpdateCheckResult>('check_github_update')
@@ -246,8 +259,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown, true)
+  window.removeEventListener('focus', handleWindowFocus)
   if (silentUpdateTimer) clearTimeout(silentUpdateTimer)
 })
+
 </script>
 
 <template>
@@ -294,6 +309,7 @@ onUnmounted(() => {
           @toggle-preview="middleEditRef?.toggleActivePreview()"
           @open-devtools="openDevToolsDialog"
           @format-code="middleEditRef?.formatActiveCode()"
+          @open-clipboard-history="clipboardHistoryOpen = true"
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"
@@ -317,7 +333,7 @@ onUnmounted(() => {
     </header>
 
     <main class="flex-1 flex flex-col min-h-0 overflow-hidden">
-      <middle-edit ref="middleEditRef" />
+      <middle-edit ref="middleEditRef" @open-clipboard-history="clipboardHistoryOpen = true"/>
     </main>
 
     <footer class="shrink-0 flex h-6 items-center justify-between border-t bg-muted/30 px-3 text-[11px] text-muted-foreground">
@@ -385,5 +401,10 @@ onUnmounted(() => {
         :current-line="middleEditRef?.cursorStats?.line || 1"
         :title="activeTabInfo?.title || 'EditFast'"
     />
+    <clipboard-history-dialog
+        v-model:open="clipboardHistoryOpen"
+        @paste-text="(txt) => middleEditRef?.insertTextAtActiveCursor(txt)"
+    />
+
   </div>
 </template>

@@ -17,7 +17,7 @@ import { search, highlightSelectionMatches } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { writeText, readText } from '@tauri-apps/plugin-clipboard-manager'
 import {
-  UndoIcon, RedoIcon, Scissors, CopyIcon, ClipboardPaste, TextSelect, SaveIcon, X, Rows3, ArrowUp,
+  UndoIcon, RedoIcon, Scissors, CopyIcon, ClipboardPaste, ClipboardList, TextSelect, SaveIcon, X, Rows3, ArrowUp,
   ArrowDown, CopyPlus, Trash2, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide, ArrowDownWideNarrow, ArrowUpDown,
   ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock, CheckSquare
 } from '@lucide/vue'
@@ -54,6 +54,7 @@ import { transformTextCase, formatCurrentDateTimePreset, type CaseTransformMode,
 import { EDITOR_LIGHT_MODE_SIZE } from '@/utils/fileLimits'
 import { formatCodeSmart } from '@/utils/codeFormatter'
 import { executeLineOperation, type LineOperationType } from '@/utils/lineOperations'
+import { recordClipboardText } from '@/composables/useClipboardHistory'
 
 let isProgrammaticScroll = false
 let scrollUnlockRaf = 0
@@ -102,6 +103,7 @@ const emit = defineEmits<{
   (e: 'scroll-ratio', ratio: number): void
   (e: 'save'): void
   (e: 'close-tab'): void
+  (e: 'open-clipboard-history'): void
 }>()
 
 const { t } = useI18n()
@@ -197,6 +199,16 @@ const initEditor = () => {
       }
       if (update.docChanged || update.selectionSet) {
         emitCursorStats(update.view)
+      }
+    }),
+    EditorView.domEventHandlers({
+      copy: (_, editorView) => {
+        const { from, to } = editorView.state.selection.main
+        if (from !== to) recordClipboardText(editorView.state.sliceDoc(from, to))
+      },
+      cut: (_, editorView) => {
+        const { from, to } = editorView.state.selection.main
+        if (from !== to) recordClipboardText(editorView.state.sliceDoc(from, to))
       }
     })
   ]
@@ -340,7 +352,10 @@ const selectAll = () => {
 const copy = async () => {
   if (!view) return
   const text = getSelectedText()
-  if (text) await writeText(text)
+  if (text) {
+    await writeText(text)
+    recordClipboardText(text)
+  }
   view.focus()
 }
 
@@ -350,6 +365,7 @@ const cut = async () => {
   if (from === to) { view.focus(); return }
   const text = view.state.sliceDoc(from, to)
   await writeText(text)
+  recordClipboardText(text)
   view.dispatch({ changes: { from, to, insert: '' }, selection: { anchor: from } })
   view.focus()
 }
@@ -359,6 +375,7 @@ const paste = async () => {
   try {
     const text = await readText()
     if (!text) return
+    recordClipboardText(text)
     const { from, to } = view.state.selection.main
     view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } })
   } finally {
@@ -444,10 +461,21 @@ const setScrollRatio = (ratio: number) => {
   })
 }
 
+const insertTextAtCursor = (text: string) => {
+  if (!view || props.readonly || !text) return
+  const { from, to } = view.state.selection.main
+  view.dispatch({
+    changes: { from, to, insert: text },
+    selection: { anchor: from + text.length },
+    scrollIntoView: true
+  })
+  view.focus()
+}
+
 defineExpose({
   focus, undo, redo, cut, copy, paste, selectAll, transformCase,
   runLineOperation, duplicateLines, deleteLines, goToLine, insertDateTime,
-  getSelectedText,
+  getSelectedText, insertTextAtCursor,
   refreshLayout, setScrollRatio, formatCode,
   syncSearchQuery: (opts: SearchOptions) => syncCmSearchQuery(view, opts),
   execFindNext: (opts: SearchOptions) => cmFindNext(view, opts),
@@ -499,6 +527,11 @@ defineExpose({
         <ClipboardPaste class="h-3.5 w-3.5" />
         <span>{{ t('topMenu.edit.paste') }}</span>
         <ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem class="rounded-none text-xs" :disabled="!!readonly" @click="emit('open-clipboard-history')">
+        <ClipboardList class="h-3.5 w-3.5" />
+        <span>{{ t('topMenu.edit.clipboardHistory') }}</span>
+        <ContextMenuShortcut>Ctrl+Shift+V</ContextMenuShortcut>
       </ContextMenuItem>
       <ContextMenuSeparator />
 

@@ -9,7 +9,7 @@ import {
   ALargeSmall, Type, Rows3, CopyPlus, Trash2, RefreshCw, Columns2, ArrowDownToLine, Eye,
   Clock, Fingerprint, Hash, Wand2, ArrowUp, ArrowDown, ArrowUpAZ, ArrowDownZA, ArrowUpNarrowWide,
   ArrowDownWideNarrow, ListChecks, ListMinus, Eraser, FoldVertical, Space, WrapText, CalendarClock,
-  History, CheckSquare, KeyRound, BadgeJapaneseYen
+  History, CheckSquare, KeyRound, BadgeJapaneseYen, ClipboardList
 } from '@lucide/vue'
 import {
   Menubar, MenubarCheckboxItem, MenubarContent, MenubarGroup, MenubarItem, MenubarMenu,
@@ -76,6 +76,7 @@ const emit = defineEmits<{
   (e: 'format-code'): void
   (e: 'open-recent', path: string): void
   (e: 'clear-recent'): void
+  (e: 'open-clipboard-history'): void
 }>()
 
 const { t, locale } = useI18n()
@@ -199,6 +200,9 @@ const switchLang = (lang: 'zh-CN' | 'en-US') => {
             </MenubarItem>
             <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('paste')">
               <ClipboardPaste /> {{ t('topMenu.edit.paste') }} <MenubarShortcut>Ctrl+V</MenubarShortcut>
+            </MenubarItem>
+            <MenubarItem :disabled="!hasActiveTab || !!isLargePreview" @click="emit('open-clipboard-history')">
+              <ClipboardList /> {{ t('topMenu.edit.clipboardHistory') }} <MenubarShortcut>Ctrl+Shift+V</MenubarShortcut>
             </MenubarItem>
             <MenubarSeparator />
 
