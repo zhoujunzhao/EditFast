@@ -672,6 +672,59 @@ fn get_exe_dir() -> Result<String, String> {
 }
 
 #[tauri::command]
+fn open_file_in_explorer(path: String) -> Result<(), String> {
+    let target = Path::new(&path);
+    if !target.exists() {
+        return Err("文件不存在或已被移动".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::process::Command;
+        Command::new("explorer")
+            .arg(format!("/select,{}", path))
+            .spawn()
+            .map_err(|e| format!("打开资源管理器失败: {}", e))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn open_terminal_at_file(path: String) -> Result<(), String> {
+    let target = Path::new(&path);
+    let dir = if target.is_dir() {
+        target
+    } else {
+        target
+            .parent()
+            .ok_or_else(|| "无法获取文件所在目录".to_string())?
+    };
+
+    if !dir.exists() {
+        return Err("目标目录不存在".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+        let dir_str = dir.to_string_lossy().to_string();
+        // 优先尝试 Windows Terminal (wt.exe)，未安装时回退到 PowerShell
+        let wt_res = Command::new("wt.exe")
+            .args(["-d", &dir_str])
+            .spawn();
+        if wt_res.is_err() {
+            Command::new("cmd")
+                .args(["/c", "start", "powershell", "-NoExit", "-Command", &format!("Set-Location -LiteralPath '{}'", dir_str.replace('\'', "''"))])
+                .creation_flags(0x08000000)
+                .spawn()
+                .map_err(|e| format!("打开终端失败: {}", e))?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn get_app_authors() -> String {
     env!("CARGO_PKG_AUTHORS").replace(':', ", ")
 }
@@ -1049,7 +1102,9 @@ pub fn run() {
             get_windows_printers,
             open_printer_properties,
             print_document,
-            compute_file_hash
+            compute_file_hash,
+            open_file_in_explorer,
+            open_terminal_at_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

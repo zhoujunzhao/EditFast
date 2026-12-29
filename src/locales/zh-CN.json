@@ -255,6 +255,10 @@
     "pinnedTip": "已固定",
     "copyFullPath": "复制完整路径",
     "copyFullPathSuccess": "完整路径已复制到剪切板",
+    "lockReadOnly": "设为只读锁定",
+    "unlockReadOnly": "解除只读锁定",
+    "openContainingFolder": "打开所在文件夹",
+    "openInTerminal": "在终端中打开",
     "largePreviewBanner": "大文件只读分页预览（当前区间：{start} - {end} / 总计 {total}）",
     "jumpPercent": "跳转进度",
     "firstChunk": "第一页",
@@ -287,8 +291,9 @@
     "nonWhitespaceChars": "非空字符数",
     "chineseChars": "中文字数",
     "englishWords": "英文单词数",
-    "lineCount": "总行数"
-
+    "lineCount": "总行数",
+    "readOnlyLocked": "只读锁定",
+    "unlockReadOnlyTip": "点击解除只读锁定"
   },
   "cm": {
     "Find": "查找",

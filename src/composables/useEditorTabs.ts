@@ -171,7 +171,7 @@ export function useEditorTabs() {
 
   const handleContentChange = (tabId: string, val: string) => {
     const targetTab = tabs.value.find(item => item.id === tabId)
-    if (!targetTab || targetTab.isLargePreview) return
+    if (!targetTab || targetTab.isLargePreview || targetTab.userReadOnly) return
     if (val === targetTab.content) return
     const wasClean = !targetTab.isDirty
     targetTab.content = val
@@ -203,6 +203,13 @@ export function useEditorTabs() {
     }
     currentTab.value.language = lang
     currentTab.value.languageLocked = true
+    await session.syncSession()
+  }
+
+  const toggleReadOnlyTab = async (targetId: string) => {
+    const target = tabs.value.find(item => item.id === targetId)
+    if (!target || target.isLargePreview) return
+    target.userReadOnly = !target.userReadOnly
     await session.syncSession()
   }
 
@@ -270,6 +277,7 @@ export function useEditorTabs() {
     setActiveEncoding, togglePosition, handleContentChange, setActiveLanguage,
     loadLargePreviewChunk: fileOps.loadLargePreviewChunk,
     setActiveLineEnding: fileOps.changeTabLineEnding,
-    recentFiles: session.recentFiles,openRecentFile: fileOps.openRecentFile,clearRecentFiles: session.clearRecentFiles
+    recentFiles: session.recentFiles,openRecentFile: fileOps.openRecentFile,clearRecentFiles: session.clearRecentFiles,
+    toggleReadOnlyTab
   }
 }

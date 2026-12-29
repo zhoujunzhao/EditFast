@@ -47,6 +47,7 @@ export interface TabItem {
   loadProgress?: number
   // 大文件分页只读预览状态
   isLargePreview?: boolean
+  userReadOnly?: boolean
   chunkOffset?: number
   chunkNextOffset?: number
   chunkHistory?: number[]

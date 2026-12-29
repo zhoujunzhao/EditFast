@@ -3,7 +3,7 @@ import { ref, computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Plus, X, ArrowUpDown, Loader2, Pin, ChevronLeft, ChevronRight, ChevronsLeft,
-  ChevronsRight, FileWarning
+  ChevronsRight, FileWarning, Lock
 } from '@lucide/vue'
 import { message } from '@tauri-apps/plugin-dialog'
 import
@@ -30,7 +30,7 @@ const {
   tabs, activeTab, tabPosition, currentTab, hasDirtyTabs, syncSession, addTab, openFile, saveActiveFile, saveActiveFileAs,
   saveAllFiles, setActiveEncoding, removeTab, closeOtherTabs, closeRightTabs, closeAllTabs, togglePinTab, togglePosition,
   handleContentChange, flushAllCaches, handleDroppedPaths, moveTab, formatActiveJson, minifyActiveJson, setWindowState,
-  setActiveLanguage, loadLargePreviewChunk, setActiveLineEnding, recentFiles, openRecentFile, clearRecentFiles
+  setActiveLanguage, loadLargePreviewChunk, setActiveLineEnding, recentFiles, openRecentFile, clearRecentFiles, toggleReadOnlyTab
 } = useEditorTabs()
 
 const { draggingIndex, dragOverIndex, isDraggingTab, handleTabPointerDown } = useTabDragSort(moveTab)
@@ -262,6 +262,10 @@ const insertTextAtActiveCursor = (text: string) => {
   if (activeTab.value) editorRefs.get(activeTab.value)?.insertTextAtCursor(text)
 }
 
+const toggleActiveReadOnly = async () => {
+  if (activeTab.value) await toggleReadOnlyTab(activeTab.value)
+}
+
 defineExpose({
   currentTab, hasDirtyTabs, createNewTab: addTab, openFile,
   saveActiveFile, saveActiveFileAs, saveAllFiles,
@@ -276,7 +280,7 @@ defineExpose({
   collectAllMatches, jumpToMatchRange, setActiveLineEnding,
   cursorStats, goToActiveLine, insertActiveDateTime,
   canPreviewActive, isActivePreviewOpen, toggleActivePreview,
-  formatActiveCode, insertTextAtActiveCursor
+  formatActiveCode, insertTextAtActiveCursor, toggleActiveReadOnly
 })
 
 const focusActiveEditor = async () => {
@@ -333,8 +337,9 @@ watch(activeTab, () => {
                 <span class="truncate pointer-events-none">
                   {{ tab.title }}<span v-if="tab.isDirty" class="ml-1 text-primary">•</span>
                 </span>
+                <Lock v-if="tab.userReadOnly" class="size-2.5 text-amber-500/90 shrink-0 pointer-events-none" />
                 <span v-if="tab.pinned" :title="t('tabs.unpinTab')" class="shrink-0 p-0.5 text-primary/80 pointer-events-none">
-                  <Pin class="w-3 h-3 rotate-45" />
+                  <Pin class="size-3 rotate-45" />
                 </span>
                 <span
                     v-else
@@ -344,7 +349,7 @@ watch(activeTab, () => {
                     class="shrink-0 p-0.5 rounded-none opacity-60 hover:opacity-100 hover:bg-muted-foreground/20"
                     @click.stop="removeTab(tab.id, $event)"
                 >
-                  <X class="w-3 h-3" />
+                  <X class="size-3" />
                 </span>
               </TabsTrigger>
             </ContextMenuTrigger>
@@ -360,6 +365,7 @@ watch(activeTab, () => {
                 @close-all="closeAllTabs"
                 @toggle-pin="togglePinTab"
                 @compare-with-active="openCompareWithTab"
+                @toggle-readonly="toggleReadOnlyTab"
             />
           </ContextMenu>
         </TabsList>
@@ -491,7 +497,7 @@ watch(activeTab, () => {
                       :file-name="tab.title"
                       :language="tab.language"
                       :pinned="tab.pinned"
-                      :readonly="tab.isLargePreview"
+                      :readonly="Boolean(tab.isLargePreview || tab.userReadOnly)"
                       :line-ending="tab.lineEnding || (tab.content.includes('\r\n') ? 'CRLF' : 'LF')"
                       class="flex-1 h-full min-h-0 min-w-0"
                       @update:model-value="(val) => handleContentChange(tab.id, val)"

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Pin, PinOff, Copy, Check, GitCompare } from '@lucide/vue'
+import { Pin, PinOff, Copy, Check, GitCompare, FolderOpen, Terminal, Lock, Unlock } from '@lucide/vue'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
+import { invoke } from '@tauri-apps/api/core'
+import { message } from '@tauri-apps/plugin-dialog'
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -23,12 +25,31 @@ const emit = defineEmits<{
   (e: 'close-right', id: string): void
   (e: 'close-all'): void
   (e: 'toggle-pin', id: string): void
+  (e: 'toggle-readonly', id: string): void
   (e: 'compare-with-active', id: string): void
 }>()
 
 const { t } = useI18n()
 const showCopyToast = ref(false)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+const openContainingFolder = async () => {
+  if (!props.tab.filePath) return
+  try {
+    await invoke('open_file_in_explorer', { path: props.tab.filePath })
+  } catch (e: any) {
+    await message(e?.message || String(e), { kind: 'error' })
+  }
+}
+
+const openInTerminal = async () => {
+  if (!props.tab.filePath) return
+  try {
+    await invoke('open_terminal_at_file', { path: props.tab.filePath })
+  } catch (e: any) {
+    await message(e?.message || String(e), { kind: 'error' })
+  }
+}
 
 const copyTabFilePath = async () => {
   if (!props.tab.filePath) return
@@ -52,7 +73,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <ContextMenuContent class="w-44 rounded-none">
+  <ContextMenuContent class="min-w-48 w-max rounded-none">
     <ContextMenuItem class="rounded-none text-xs" :disabled="!!tab.pinned" @click="emit('close-current', tab.id)">
       {{ t('tabs.closeCurrent') }}
     </ContextMenuItem>
@@ -78,14 +99,23 @@ onUnmounted(() => {
       {{ t('tabs.closeAll') }}
     </ContextMenuItem>
     <ContextMenuSeparator />
-    <ContextMenuItem class="rounded-none text-xs" @click="emit('toggle-pin', tab.id)">
+    <ContextMenuItem class="rounded-none text-xs whitespace-nowrap" @click="emit('toggle-pin', tab.id)">
       <PinOff v-if="tab.pinned" class="h-3.5 w-3.5" />
       <Pin v-else class="h-3.5 w-3.5" />
       <span>{{ tab.pinned ? t('tabs.unpinTab') : t('tabs.pinTab') }}</span>
     </ContextMenuItem>
+    <ContextMenuItem
+        class="rounded-none text-xs whitespace-nowrap"
+        :disabled="!!tab.isLargePreview"
+        @click="emit('toggle-readonly', tab.id)"
+    >
+      <Unlock v-if="tab.userReadOnly" class="h-3.5 w-3.5" />
+      <Lock v-else class="h-3.5 w-3.5" />
+      <span>{{ tab.userReadOnly ? t('tabs.unlockReadOnly') : t('tabs.lockReadOnly') }}</span>
+    </ContextMenuItem>
     <ContextMenuSeparator />
     <ContextMenuItem
-        class="rounded-none text-xs"
+        class="rounded-none text-xs whitespace-nowrap"
         :disabled="!activeTabId || tab.id === activeTabId"
         @click="emit('compare-with-active', tab.id)"
     >
@@ -93,7 +123,15 @@ onUnmounted(() => {
       <span>{{ t('tabs.compareWithActive') }}</span>
     </ContextMenuItem>
     <ContextMenuSeparator />
-    <ContextMenuItem class="rounded-none text-xs" :disabled="!tab.filePath" @click="copyTabFilePath">
+    <ContextMenuItem class="rounded-none text-xs whitespace-nowrap" :disabled="!tab.filePath" @click="openContainingFolder">
+      <FolderOpen class="h-3.5 w-3.5" />
+      <span>{{ t('tabs.openContainingFolder') }}</span>
+    </ContextMenuItem>
+    <ContextMenuItem class="rounded-none text-xs whitespace-nowrap" :disabled="!tab.filePath" @click="openInTerminal">
+      <Terminal class="h-3.5 w-3.5" />
+      <span>{{ t('tabs.openInTerminal') }}</span>
+    </ContextMenuItem>
+    <ContextMenuItem class="rounded-none text-xs whitespace-nowrap" :disabled="!tab.filePath" @click="copyTabFilePath">
       <Copy class="h-3.5 w-3.5" />
       <span>{{ t('tabs.copyFullPath') }}</span>
     </ContextMenuItem>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Copy, Check } from '@lucide/vue'
+import { Copy, Check, Lock } from '@lucide/vue'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { TabItem } from '@/utils/tabCache'
@@ -16,6 +16,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'toggle-line-ending', next: 'CRLF' | 'LF'): void
+  (e: 'toggle-readonly'): void
 }>()
 
 const { t } = useI18n()
@@ -58,7 +59,7 @@ const currentLineEnding = computed<'CRLF' | 'LF'>(() => {
 })
 
 const handleToggleLineEnding = () => {
-  if (!props.activeTabInfo || props.activeTabInfo.isLargePreview) return
+  if (!props.activeTabInfo || props.activeTabInfo.isLargePreview || props.activeTabInfo.userReadOnly) return
   const next = currentLineEnding.value === 'CRLF' ? 'LF' : 'CRLF'
   emit('toggle-line-ending', next)
 }
@@ -69,7 +70,17 @@ const handleToggleLineEnding = () => {
   <div class="flex items-center gap-3 min-w-0">
     <template v-if="activeTabInfo">
       <span v-if="activeTabInfo.isLargePreview" class="text-amber-600 dark:text-amber-400 shrink-0">只读预览</span>
-      <span v-if="!activeTabInfo.filePath" class="text-amber-600 dark:text-amber-400 shrink-0">
+      <button
+          v-else-if="activeTabInfo.userReadOnly"
+          type="button"
+          :title="t('status.unlockReadOnlyTip')"
+          class="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 hover:underline shrink-0 cursor-pointer"
+          @click="emit('toggle-readonly')"
+      >
+        <Lock class="h-3 w-3" />
+        <span>{{ t('status.readOnlyLocked') }}</span>
+      </button>
+      <span v-else-if="!activeTabInfo.filePath" class="text-amber-600 dark:text-amber-400 shrink-0">
         {{ t('status.draft') }}
       </span>
       <span v-else-if="activeTabInfo.isDirty" class="text-amber-600 dark:text-amber-400 shrink-0">
@@ -78,7 +89,6 @@ const handleToggleLineEnding = () => {
       <span v-else class="text-emerald-600 dark:text-emerald-400 shrink-0">
         {{ t('status.saved') }}
       </span>
-
       <span v-if="activeTabInfo.filePath" class="truncate opacity-75">
         {{ activeTabInfo.filePath }}
       </span>
@@ -95,7 +105,7 @@ const handleToggleLineEnding = () => {
     <span>{{ getLanguageLabel(activeTabInfo.language) }}</span>
     <button
         type="button"
-        :disabled="!!activeTabInfo.isLargePreview"
+        :disabled="!!activeTabInfo.isLargePreview || !!activeTabInfo.userReadOnly"
         :title="t('status.toggleLineEndingTip')"
         class="border-l pl-3 border-border hover:text-foreground disabled:pointer-events-none cursor-pointer"
         @click="handleToggleLineEnding"

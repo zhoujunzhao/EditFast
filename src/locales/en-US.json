@@ -255,6 +255,10 @@
     "pinnedTip": "Pinned",
     "copyFullPath": "Copy Full Path",
     "copyFullPathSuccess": "Full path copied to clipboard",
+    "lockReadOnly": "Lock as Read-Only",
+    "unlockReadOnly": "Unlock Read-Only",
+    "openContainingFolder": "Open Containing Folder",
+    "openInTerminal": "Open in Terminal",
     "largePreviewBanner": "Large File Read-Only Preview ({start} - {end} / Total {total})",
     "jumpPercent": "Jump",
     "firstChunk": "First",
@@ -287,8 +291,9 @@
     "nonWhitespaceChars": "Non-whitespace Chars",
     "chineseChars": "Chinese Characters",
     "englishWords": "English Words",
-    "lineCount": "Total Lines"
-
+    "lineCount": "Total Lines",
+    "readOnlyLocked": "Read-Only",
+    "unlockReadOnlyTip": "Click to unlock read-only mode"
   },
   "cm": {
     "Find": "Find",

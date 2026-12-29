@@ -43,7 +43,9 @@ const searchMatchStat = ref({ current: 0, total: 0 })
 const clipboardHistoryOpen = ref(false)
 
 const activeTabInfo = computed(() => middleEditRef.value?.currentTab ?? null)
-const isEditableTab = computed(() => Boolean(activeTabInfo.value && !activeTabInfo.value.isLargePreview))
+const isEditableTab = computed(() =>
+    Boolean(activeTabInfo.value && !activeTabInfo.value.isLargePreview && !activeTabInfo.value.userReadOnly)
+)
 
 const updateOpen = ref(false)
 const silentUpdateResult = ref<UpdateCheckResult | null>(null)
@@ -271,7 +273,7 @@ onUnmounted(() => {
       <top-menu
           :current-encoding="activeTabInfo?.encoding || 'UTF-8'"
           :has-active-tab="!!activeTabInfo"
-          :is-large-preview="!!activeTabInfo?.isLargePreview"
+          :is-large-preview="Boolean(activeTabInfo?.isLargePreview || activeTabInfo?.userReadOnly)"
           :current-language="activeTabInfo?.language || 'plaintext'"
           :is-compare-mode="!!middleEditRef?.isCompareMode"
           :can-preview="!!middleEditRef?.canPreviewActive"
@@ -313,7 +315,7 @@ onUnmounted(() => {
       />
       <top-tool-bar
           :has-active-tab="!!activeTabInfo"
-          :is-large-preview="!!activeTabInfo?.isLargePreview"
+          :is-large-preview="Boolean(activeTabInfo?.isLargePreview || activeTabInfo?.userReadOnly)"
           :has-dirty-tabs="!!middleEditRef?.hasDirtyTabs"
           :is-compare-mode="!!middleEditRef?.isCompareMode"
           :can-preview="!!middleEditRef?.canPreviewActive"
@@ -341,6 +343,7 @@ onUnmounted(() => {
           :active-tab-info="activeTabInfo"
           :cursor-stats="middleEditRef?.cursorStats"
           @toggle-line-ending="(le) => middleEditRef?.setActiveLineEnding(le)"
+          @toggle-readonly="middleEditRef?.toggleActiveReadOnly()"
       />
     </footer>
 
