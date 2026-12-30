@@ -266,6 +266,13 @@ const toggleActiveReadOnly = async () => {
   if (activeTab.value) await toggleReadOnlyTab(activeTab.value)
 }
 
+const appendActiveCalcResult = () => {
+  const calc = cursorStats.value.calc
+  if (activeTab.value && calc) {
+    editorRefs.get(activeTab.value)?.appendCalcResult(calc.formatted, calc.mode)
+  }
+}
+
 defineExpose({
   currentTab, hasDirtyTabs, createNewTab: addTab, openFile,
   saveActiveFile, saveActiveFileAs, saveAllFiles,
@@ -276,7 +283,7 @@ defineExpose({
   setWindowState, setActiveLanguage, syncSession,
   transformActiveCase, runActiveLineOp, duplicateActiveLines, deleteActiveLines,
   jumpToLargeFileOffset, recentFiles, openRecentFile, clearRecentFiles,
-  isCompareMode, toggleCompareMode,
+  isCompareMode, toggleCompareMode, appendActiveCalcResult,
   collectAllMatches, jumpToMatchRange, setActiveLineEnding,
   cursorStats, goToActiveLine, insertActiveDateTime,
   canPreviewActive, isActivePreviewOpen, toggleActivePreview,

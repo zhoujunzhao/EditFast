@@ -50,7 +50,10 @@ import {
   type EditorLanguage
 } from '@/utils/languageHelper'
 import { useAppSettings, resolveIndentForLanguage } from '@/composables/useAppSettings'
-import { transformTextCase, formatCurrentDateTimePreset, type CaseTransformMode, type DateTimeFormatPreset} from '@/utils/textTools'
+import {
+  transformTextCase, formatCurrentDateTimePreset, evaluateSelectionMath,
+  type CaseTransformMode, type DateTimeFormatPreset, type SelectionCalcResult
+} from '@/utils/textTools'
 import { EDITOR_LIGHT_MODE_SIZE } from '@/utils/fileLimits'
 import { formatCodeSmart } from '@/utils/codeFormatter'
 import { executeLineOperation, type LineOperationType } from '@/utils/lineOperations'
@@ -65,6 +68,7 @@ export interface CursorStats {
   col: number
   sel: number
   totalLines: number
+  calc?: SelectionCalcResult | null
 }
 
 export type { SearchOptions, MatchLineItem, LineOperationType, DateTimeFormatPreset }
@@ -152,15 +156,35 @@ const emitCursorStats = (targetView: EditorView | null) => {
   const main = state.selection.main
   const lineObj = state.doc.lineAt(main.head)
   let sel = 0
+  const slices: string[] = []
   for (const range of state.selection.ranges) {
-    sel += Math.abs(range.to - range.from)
+    const len = Math.abs(range.to - range.from)
+    sel += len
+    if (len > 0 && sel <= 200_000) {
+      slices.push(state.sliceDoc(range.from, range.to))
+    }
   }
+  const calc = slices.length > 0 ? evaluateSelectionMath(slices.join('\n')) : null
   emit('cursor-change', {
     line: lineObj.number,
     col: main.head - lineObj.from + 1,
     sel,
-    totalLines: state.doc.lines
+    totalLines: state.doc.lines,
+    calc
   })
+}
+
+const appendCalcResult = (formattedVal: string, mode: 'expression' | 'sum') => {
+  if (!view || props.readonly || !formattedVal) return
+  const main = view.state.selection.main
+  const endPos = main.to
+  const insertStr = mode === 'expression' ? ` = ${formattedVal}` : `\n${formattedVal}`
+  view.dispatch({
+    changes: { from: endPos, to: endPos, insert: insertStr },
+    selection: { anchor: endPos + insertStr.length },
+    scrollIntoView: true
+  })
+  view.focus()
 }
 
 const initEditor = () => {
@@ -475,7 +499,7 @@ const insertTextAtCursor = (text: string) => {
 defineExpose({
   focus, undo, redo, cut, copy, paste, selectAll, transformCase,
   runLineOperation, duplicateLines, deleteLines, goToLine, insertDateTime,
-  getSelectedText, insertTextAtCursor,
+  getSelectedText, insertTextAtCursor, appendCalcResult,
   refreshLayout, setScrollRatio, formatCode,
   syncSearchQuery: (opts: SearchOptions) => syncCmSearchQuery(view, opts),
   execFindNext: (opts: SearchOptions) => cmFindNext(view, opts),

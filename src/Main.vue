@@ -178,6 +178,10 @@ const handleKeydown = (e: KeyboardEvent) => {
         e.preventDefault()
         if (isEditableTab.value) clipboardHistoryOpen.value = true
         return
+      } else if (key === 'e') {
+        e.preventDefault()
+        if (isEditableTab.value) middleEditRef.value?.appendActiveCalcResult()
+        return
       }
     }
 
@@ -344,6 +348,8 @@ onUnmounted(() => {
           :cursor-stats="middleEditRef?.cursorStats"
           @toggle-line-ending="(le) => middleEditRef?.setActiveLineEnding(le)"
           @toggle-readonly="middleEditRef?.toggleActiveReadOnly()"
+          @append-calc="middleEditRef?.appendActiveCalcResult()"
+          @open-rmb-with-calc="(val) => { devToolsInitialText = val; devToolsTab = 'rmb'; devToolsOpen = true }"
       />
     </footer>
 

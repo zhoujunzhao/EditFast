@@ -293,7 +293,17 @@
     "englishWords": "English Words",
     "lineCount": "Total Lines",
     "readOnlyLocked": "Read-Only",
-    "unlockReadOnlyTip": "Click to unlock read-only mode"
+    "unlockReadOnlyTip": "Click to unlock read-only mode",
+    "calcTip": "Click for calculation details (Ctrl+Shift+E to insert)",
+    "calcExprTitle": "Expression Evaluation",
+    "calcSumTitle": "Numeric Column Summary",
+    "calcResult": "Result",
+    "calcSum": "Sum",
+    "calcCount": "Count",
+    "calcAvg": "Average",
+    "calcMinMax": "Min / Max",
+    "calcInsertBtn": "Insert (Ctrl+Shift+E)",
+    "calcToRmbBtn": "To RMB Uppercase"
   },
   "cm": {
     "Find": "Find",

@@ -293,7 +293,17 @@
     "englishWords": "英文单词数",
     "lineCount": "总行数",
     "readOnlyLocked": "只读锁定",
-    "unlockReadOnlyTip": "点击解除只读锁定"
+    "unlockReadOnlyTip": "点击解除只读锁定",
+    "calcTip": "点击查看选区计算与统计详情 (Ctrl+Shift+E 填入结果)",
+    "calcExprTitle": "表达式求值",
+    "calcSumTitle": "数字列汇总统计",
+    "calcResult": "计算结果",
+    "calcSum": "总和 (Sum)",
+    "calcCount": "有效项数",
+    "calcAvg": "平均值 (Avg)",
+    "calcMinMax": "最小 / 最大",
+    "calcInsertBtn": "填入结果 (Ctrl+Shift+E)",
+    "calcToRmbBtn": "转财务大写"
   },
   "cm": {
     "Find": "查找",

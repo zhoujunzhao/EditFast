@@ -416,3 +416,209 @@ export function numberToRmbUppercase(rawInput: string): { ok: true; text: string
 
   return { ok: true, text: chineseStr }
 }
+
+export interface SelectionCalcResult {
+  mode: 'expression' | 'sum'
+  value: number
+  formatted: string
+  count: number
+  avg?: number
+  min?: number
+  max?: number
+}
+
+/** 清理浮点尾随误差（如 0.30000000000000004 -> 0.3） */
+function formatCleanNumber(num: number): string {
+  if (!Number.isFinite(num)) return ''
+  const rounded = Math.round(num * 1e10) / 1e10
+  return Object.is(rounded, -0) ? '0' : String(rounded)
+}
+
+/** 安全递归下降算术解析器（支持 + - * / % ** ()、0x十六进制、0b二进制、千分位逗号） */
+function safeEvaluateMathExpression(raw: string): number | null {
+  // 去掉首尾等号、空格与中文运算符归一化
+  const expr = raw
+    .trim()
+    .replace(/=$/, '')
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/(\d),(?=\d{3}\b)/g, '$1')
+
+  if (!expr || !/[+\-*/%]/.test(expr)) return null
+
+  type Token = { type: 'num'; val: number } | { type: 'op'; val: string }
+  const tokens: Token[] = []
+  let i = 0
+
+  while (i < expr.length) {
+    const ch = expr[i]
+    if (/\s/.test(ch)) {
+      i++
+      continue
+    }
+    if (expr.slice(i, i + 2) === '**') {
+      tokens.push({ type: 'op', val: '**' })
+      i += 2
+      continue
+    }
+    if ('+-*/%()'.includes(ch)) {
+      tokens.push({ type: 'op', val: ch })
+      i++
+      continue
+    }
+    if (/\d/.test(ch) || (ch === '.' && /\d/.test(expr[i + 1] || ''))) {
+      const hexMatch = expr.slice(i).match(/^0x[0-9a-fA-F]+/i)
+      if (hexMatch) {
+        tokens.push({ type: 'num', val: parseInt(hexMatch[0], 16) })
+        i += hexMatch[0].length
+        continue
+      }
+      const binMatch = expr.slice(i).match(/^0b[01]+/i)
+      if (binMatch) {
+        tokens.push({ type: 'num', val: parseInt(binMatch[0].slice(2), 2) })
+        i += binMatch[0].length
+        continue
+      }
+      const numMatch = expr.slice(i).match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i)
+      if (!numMatch) return null
+      const parsed = Number(numMatch[0])
+      if (!Number.isFinite(parsed)) return null
+      tokens.push({ type: 'num', val: parsed })
+      i += numMatch[0].length
+      continue
+    }
+    return null
+  }
+
+  if (tokens.length < 3) return null
+  let pos = 0
+
+  const parseExpr = (): number | null => {
+    let left = parseTerm()
+    if (left === null) return null
+    while (pos < tokens.length && tokens[pos].type === 'op' && (tokens[pos].val === '+' || tokens[pos].val === '-')) {
+      const op = tokens[pos++].val
+      const right = parseTerm()
+      if (right === null) return null
+      left = op === '+' ? left + right : left - right
+    }
+    return left
+  }
+
+  const parseTerm = (): number | null => {
+    let left = parsePower()
+    if (left === null) return null
+    while (pos < tokens.length && tokens[pos].type === 'op' && ['*', '/', '%'].includes(tokens[pos].val)) {
+      const op = tokens[pos++].val
+      const right = parsePower()
+      if (right === null) return null
+      if ((op === '/' || op === '%') && right === 0) return null
+      left = op === '*' ? left * right : op === '/' ? left / right : left % right
+    }
+    return left
+  }
+
+  const parsePower = (): number | null => {
+    const base = parseUnary()
+    if (base === null) return null
+    if (pos < tokens.length && tokens[pos].type === 'op' && tokens[pos].val === '**') {
+      pos++
+      const exp = parsePower()
+      if (exp === null) return null
+      return Math.pow(base, exp)
+    }
+    return base
+  }
+
+  const parseUnary = (): number | null => {
+    if (pos < tokens.length && tokens[pos].type === 'op' && (tokens[pos].val === '+' || tokens[pos].val === '-')) {
+      const op = tokens[pos++].val
+      const val = parseUnary()
+      if (val === null) return null
+      return op === '-' ? -val : val
+    }
+    return parsePrimary()
+  }
+
+  const parsePrimary = (): number | null => {
+    const tok = tokens[pos]
+    if (!tok) return null
+    if (tok.type === 'num') {
+      pos++
+      return tok.val
+    }
+    if (tok.type === 'op' && tok.val === '(') {
+      pos++
+      const inner = parseExpr()
+      if (inner === null || pos >= tokens.length || tokens[pos].type !== 'op' || tokens[pos].val !== ')') {
+        return null
+      }
+      pos++
+      return inner
+    }
+    return null
+  }
+
+  const res = parseExpr()
+  if (res === null || pos !== tokens.length || !Number.isFinite(res)) return null
+  return res
+}
+
+/** 自动分析选区：单行算术表达式求值 或 多行/列数字求和统计 */
+export function evaluateSelectionMath(selectedText: string): SelectionCalcResult | null {
+  const trimmed = selectedText.trim()
+  if (!trimmed || trimmed.length > 200_000) return null
+
+  const lines = trimmed.split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean)
+  if (lines.length === 0) return null
+
+  // 1. 单行场景：优先尝试算术表达式求值（如 128.5 * 3 + 45 或 0x1000 * 4）
+  if (lines.length === 1) {
+    const exprVal = safeEvaluateMathExpression(lines[0])
+    if (exprVal !== null) {
+      return {
+        mode: 'expression',
+        value: exprVal,
+        formatted: formatCleanNumber(exprVal),
+        count: 1
+      }
+    }
+  }
+
+  // 2. 多行 / 列选区场景：提取每行数值进行求和、均值、极值统计（至少 2 个数字才触发求和）
+  const numbers: number[] = []
+  for (const line of lines) {
+    // 清理货币符号与千分位逗号后提取数字（支持负数与小数）
+    const normalized = line.replace(/[¥￥$,，]/g, '')
+    const matches = normalized.match(/[+-]?(?:\d+(?:\.\d+)?|\.\d+)/g)
+    if (!matches || matches.length !== 1) return null
+    const val = Number(matches[0])
+    if (!Number.isFinite(val)) return null
+    numbers.push(val)
+  }
+
+  if (numbers.length < 2) return null
+
+  let sum = 0
+  let min = numbers[0]
+  let max = numbers[0]
+  for (const n of numbers) {
+    sum += n
+    if (n < min) min = n
+    if (n > max) max = n
+  }
+  const avg = sum / numbers.length
+
+  return {
+    mode: 'sum',
+    value: sum,
+    formatted: formatCleanNumber(sum),
+    count: numbers.length,
+    avg,
+    min,
+    max
+  }
+}
+
