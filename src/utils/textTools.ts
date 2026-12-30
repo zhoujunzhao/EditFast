@@ -56,6 +56,7 @@ export function transformTextCase(text: string, mode: CaseTransformMode): string
         .replace(/(^\s*|[.!?。！？]\s+|\n\s*)([a-z])/g, (_, prefix, ch) => prefix + ch.toUpperCase())
   }
 }
+
 // 生成标准 UUID v4（支持去横线与大小写格式）
 export function generateUuidV4(options?: { uppercase?: boolean; noHyphens?: boolean }): string {
   let uuid =
@@ -510,8 +511,8 @@ function safeEvaluateMathExpression(raw: string): number | null {
   const parseTerm = (): number | null => {
     let left = parsePower()
     if (left === null) return null
-    while (pos < tokens.length && tokens[pos].type === 'op' && ['*', '/', '%'].includes(tokens[pos].val)) {
-      const op = tokens[pos++].val
+    while (pos < tokens.length && tokens[pos].type === 'op' && ['*', '/', '%'].includes(String(tokens[pos].val))) {
+      const op = String(tokens[pos++].val)
       const right = parsePower()
       if (right === null) return null
       if ((op === '/' || op === '%') && right === 0) return null
